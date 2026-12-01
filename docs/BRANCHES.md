@@ -33,7 +33,7 @@ The project is published in two repositories. Each part has its own purpose, its
 
 - The Java host that runs on the PC: REST API, protocol 4 over USB, Bluetooth LE or Wi-Fi, macros, telemetry with plugins, and the firmware store with signing.
 - The protocol is the contract with the Deck app. A change to the protocol is a change in both branches.
-- Self-tests: `./start.sh server selftest`.
+- Self-tests: `./start server selftest`.
 
 ### `simulator`
 
@@ -45,7 +45,7 @@ The project is published in two repositories. Each part has its own purpose, its
 ## How the pieces fit
 
 - The firmware image is built from the KryonOS fork plus the files of `deck`. The composition is described in each branch README.
-- `./start.sh build` compiles the firmware tree in `firmware/` for the board (`ENV=es3c28p`).
+- `./start build` compiles the firmware tree in `firmware/` for the board (`ENV=es3c28p`).
 - The Deck app talks to the `server` branch over USB, Bluetooth LE or Wi-Fi, using protocol 4.
 - The `simulator` branch runs the firmware image on the PC, so the board, the Deck app and the server can be tested together without hardware.
 

@@ -1,0 +1,13 @@
+#!/usr/bin/env php
+<?php
+// ESP32 PC Control Deck: the single entry point (PHP 8.4). Menu, dispatcher and every area native
+// (scripts/php/areas and scripts/php/*.php). ./start and scripts/*.sh are no longer started; only the
+// command table of scripts/commands.sh is read (as data). Code lives in scripts/php/.
+declare(strict_types=1);
+
+$root = dirname((string) realpath(__FILE__));
+$files = array_merge(glob($root . '/scripts/php/*.php') ?: [], glob($root . '/scripts/php/areas/*.php') ?: []);
+foreach ($files as $file) {
+    require_once $file;
+}
+exit(Cli::main($root, $argv));

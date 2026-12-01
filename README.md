@@ -4,7 +4,7 @@ A desk device with a 2.8 inch touch screen, built on an ESP32-S3 board (LCDWiki 
 can control it. The project has three parts, plus a simulator that runs the firmware on a PC without hardware.
 
 The project is published in two repositories. This repository (branch `main`) holds the overview, the branch plan, the
-changelog, the third-party notices, the GPL-3.0 text and `start.sh`, the single entry point. The KryonOS part is a fork
+changelog, the third-party notices, the GPL-3.0 text and `start`, the single entry point. The KryonOS part is a fork
 of KryonOS, and the rest is in the branches below.
 
 ## Demo
@@ -40,13 +40,13 @@ cd "$HOME/esp32-deck-repo"
 for b in deck server simulator main; do
   git archive "origin/$b" | tar -x -C "$DIR"   # main last: its README and notices are the ones kept
 done
-cd "$DIR" && ./start.sh help
+cd "$DIR" && ./start help
 ```
 
 Root files that several branches have (`README.md`, `CHANGELOG.md`, `THIRD-PARTY.md`, `LICENSE`, `.gitignore`) are
 replaced by the last extraction, so use the branch READMEs for the details of each part.
 
-Checked before the repositories were split (18 Nov 2026), on the assembled tree with the former `kryonos` branch: `./start.sh help`, `./start.sh test help`, `./start.sh test server` (110 passed). `./start.sh test native` needs `simulator/SD_Card`, which is in the `simulator` branch. `./start.sh scan` needs the tree to be a git repository (`git init` in the folder). The assembly above is not yet checked.
+Checked before the repositories were split (18 Nov 2026), on the assembled tree with the former `kryonos` branch: `./start help`, `./start test help`, `./start test server` (110 passed). `./start test native` needs `simulator/SD_Card`, which is in the `simulator` branch. `./start scan` needs the tree to be a git repository (`git init` in the folder). The assembly above is not yet checked.
 
 ## Status
 
