@@ -4,7 +4,7 @@ One cabled flash installs this; after it the Deck updates itself over any suppor
 
 ## How an update goes
 
-1. `./start.sh publish` builds the firmware (stamped with the build time), signs it
+1. `./start publish` builds the firmware (stamped with the build time), signs it
    and puts it in `server/var/firmware/<board>.bin`. Signing: ECDSA P-256 with SHA-256, the private
    key in `server/var/keys/ota_signing.pk8` (mode 600, never in git, not for the card or the Deck).
    Make the key once: `java -cp server/target/control-deck-host-*-all.jar

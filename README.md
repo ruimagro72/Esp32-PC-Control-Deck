@@ -28,8 +28,8 @@ The Deck app reads `decknet.js` from its own folder: KryonOS asks for storage pe
 
 ## Putting the apps on the card
 
-- Development over the serial console, from the main folder: `./start.sh put <app>` (sends one app folder to the board).
-- The SD card layout (`simulator/SD_Card`) is in the `simulator` branch. `./start.sh card deploy <mount>` copies it to a card.
+- Development over the serial console, from the main folder: `./start put <app>` (sends one app folder to the board).
+- The SD card layout (`simulator/SD_Card`) is in the `simulator` branch. `./start card deploy <mount>` copies it to a card.
   Known open point: the firmware reads some paths that differ from that layout (see Status).
 - Per-device files (`deck.json`, `vnc.json`, `wifi_credentials.enc`) are never copied by the deploy: write them on the card.
   The example is `firmware/apps/vnc/vnc.example.json`. Write real secrets only on the card, never in a file of this repository.

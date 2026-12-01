@@ -5,5 +5,5 @@
 #   vnc-bridge.sh [listen_port] [vnc_host:port]
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 JAR=$(ls "$ROOT"/server/target/control-deck-host-*-all.jar 2>/dev/null | head -1)
-[ -n "$JAR" ] || { echo "Build the server first: ./start.sh server build" >&2; exit 1; }
+[ -n "$JAR" ] || { echo "Build the server first: ./start server build" >&2; exit 1; }
 exec java -cp "$JAR" dev.controldeck.host.display.WsTcpBridge "${1:-5901}" "${2:-127.0.0.1:5900}"

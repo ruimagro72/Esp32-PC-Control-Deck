@@ -224,7 +224,7 @@ Wi-Fi: the Deck sends `hello` and `stats_request` in its requests; the answers c
 
 The exact layouts, in one place. All integers little endian; `str` and `str16` as in
 "Field types". Server: `inbox/MessageStore.java`, `protocol/Codec4.java`, `protocol/MessageHandler.java`.
-Self-tests: `./start.sh test server` (InboxTests).
+Self-tests: `./start test server` (InboxTests).
 
 | Type | Direction | Payload, in order |
 | --- | --- | --- |
