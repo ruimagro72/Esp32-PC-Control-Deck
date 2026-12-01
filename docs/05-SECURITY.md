@@ -35,7 +35,7 @@ The HTTP API has three access classes, **public** (`GET /` only), **peer** (the 
 Rules that matter:
 
 - Binding the API to a LAN address does not make it reachable by itself. Remote peers are refused until the Wi-Fi transport is enabled **and** a token exists.
-- Only the SHA-256 of the token is stored. The token is shown once when it is created (`./start.sh server setup` or `POST /api/wifi/token` from the host computer). Rotating it invalidates the old one.
+- Only the SHA-256 of the token is stored. The token is shown once when it is created (`./start server setup` or `POST /api/wifi/token` from the host computer). Rotating it invalidates the old one.
 - Repeated failed attempts from one address are throttled (HTTP 429). Unauthenticated remote clients cannot enumerate routes.
 - A LAN peer can read telemetry, history and inventory and can press macro ids. It cannot read or change macro commands or any configuration.
 - Request bodies are limited to 16 KB; metric and component names are validated against fixed lists; error messages do not echo input.

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code ./start.sh server console [--deck ID] [--port N] [line]}: the Deck's console in a
+ * {@code ./start server console [--deck ID] [--port N] [line]}: the Deck's console in a
  * terminal (docs/CONSOLE.md). It talks to the running server on this computer only (its
  * loopback API, {@code /api/console}); the server carries the lines to the Deck inside
  * protocol 4. With a line it prints the answer and ends; without one it reads lines until
@@ -143,7 +143,7 @@ public final class ConsoleClient {
             answer = http.send(request.timeout(Duration.ofMillis(ANSWER_WAIT_MS + 5_000)).build(),
                     HttpResponse.BodyHandlers.ofString());
         } catch (java.net.ConnectException refused) {
-            throw new IllegalStateException("no server on " + base + " (start it with ./start.sh server)");
+            throw new IllegalStateException("no server on " + base + " (start it with ./start server)");
         }
         Map<String, Object> body = Json.parseObject(answer.body());
         if (answer.statusCode() != 200 || body == null || !(body.get("data") instanceof Map<?, ?> data)) {

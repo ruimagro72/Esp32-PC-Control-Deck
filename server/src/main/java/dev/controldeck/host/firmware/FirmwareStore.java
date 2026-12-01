@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /**
  * The firmware images the server offers to the Decks, one per board: {@code <dir>/<board>.bin}
- * (for example {@code var/firmware/es3c28p.bin}, copied there by {@code ./start.sh firmware publish}).
+ * (for example {@code var/firmware/es3c28p.bin}, copied there by {@code ./start firmware publish}).
  *
  * <p>An image says which version it is: the firmware carries the text {@code DECKFW:} followed
  * by its version ({@code app/state.h}), so nothing beside the file has to be kept in step.

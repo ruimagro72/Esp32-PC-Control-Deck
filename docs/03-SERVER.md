@@ -9,7 +9,7 @@ The server (`server`) exposes telemetry, history, inventory, transport state and
 ## Start
 
 ```bash
-./start.sh server
+./start server
 ```
 
 | Command or option | Effect |
@@ -80,7 +80,7 @@ The host's HTTP server has no TLS. Use Wi-Fi only on a network you trust, and ke
 | `GET`, `PUT`, `DELETE` | `/api/macro/{id}` | local | Read, update, remove a macro |
 | `POST` | `/api/macros/reorder` | local | `[3, 1, 2]` or `{"ids": [...]}`; every id exactly once |
 
-Settings are changed with `./start.sh server setup` (and the Wi-Fi routes above). The PHP host's `/api/config/*` routes are not part of the Java host; configuration over HTTP returns with the browser administration (the roadmap is not in this branch).
+Settings are changed with `./start server setup` (and the Wi-Fi routes above). The PHP host's `/api/config/*` routes are not part of the Java host; configuration over HTTP returns with the browser administration (the roadmap is not in this branch).
 
 Errors are JSON `{"success": false, "error": "..."}` with 400 (invalid input), 401, 403, 404, 405, 409, 413, 415, 429 or 500.
 
@@ -92,7 +92,7 @@ curl 'http://127.0.0.1:8080/api/history?metric=cpu_usage&minutes=10&points=60'
 curl http://127.0.0.1:8080/api/inventory/gpu
 curl http://127.0.0.1:8080/api/transports
 
-# create a Wi-Fi token on the host (shown once); start.sh setup does the same
+# create a Wi-Fi token on the host (shown once); start setup does the same
 curl -X POST http://127.0.0.1:8080/api/wifi/token
 
 ```
@@ -138,7 +138,7 @@ The settings live in the SQLite database `server/var/control-deck.db` (mode 600,
 }
 ```
 
-The first run writes the defaults. `disk_path` selects a filesystem (`auto`, `/`, `/mnt/data`), not a device name. The macros of the old PHP host's `config.json` are copied once with `./start.sh server --import-macros FILE`.
+The first run writes the defaults. `disk_path` selects a filesystem (`auto`, `/`, `/mnt/data`), not a device name. The macros of the old PHP host's `config.json` are copied once with `./start server --import-macros FILE`.
 
 ## Runtime files
 
@@ -151,12 +151,12 @@ Only one process can own the board's serial port. The bridge sends frames in sma
 ## Tests
 
 ```bash
-./start.sh server selftest     # unit, integration, serial bridge and macro tests (no hardware)
+./start server selftest     # unit, integration, serial bridge and macro tests (no hardware)
 ```
 
 ## Macros
 
-The ESP32 sends one numeric macro ID to the host bridge. The bridge then runs the matching action from the host's local configuration, the database `server/var/control-deck.db` (edit the macros with the host-only `/api/macros` and `/api/macro/{id}` routes; macros of the old PHP host are copied once with `./start.sh server --import-macros FILE`).
+The ESP32 sends one numeric macro ID to the host bridge. The bridge then runs the matching action from the host's local configuration, the database `server/var/control-deck.db` (edit the macros with the host-only `/api/macros` and `/api/macro/{id}` routes; macros of the old PHP host are copied once with `./start server --import-macros FILE`).
 
 Commands, paths and URLs are not stored in the ESP32 firmware.
 
@@ -332,7 +332,7 @@ counter that goes backwards (interface reset) gives `null`, not a negative rate.
 
 Disk capacity and I/O follow `telemetry.disk_path`: `auto` (the default) or a mounted
 directory whose filesystem is monitored, such as `/` or `/mnt/data`. It is a filesystem
-path, not a device name. `start.sh setup` does not ask for it yet.
+path, not a device name. `start setup` does not ask for it yet.
 
 ## Temperatures (Linux)
 
@@ -812,7 +812,7 @@ and `META-INF/services/dev.controldeck.host.telemetry.spi.GpuPlugin` naming them
 
 ## Build
 
-`./start.sh server build`: Maven builds the host, then `build_plugins` (inside `start.sh`)
+`./start server build`: Maven builds the host, then `build_plugins` (inside `start`)
 compiles each plugin with `javac --release 21` against the host jar and packs it with `jar`
 (JDK only) into `server/target/plugins/<name>.jar`. The self-test uses the same folder, so the
 GPU tests need the plugins built.

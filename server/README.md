@@ -101,4 +101,4 @@ server/
 ## Not in this branch
 
 - No `LICENSE` file: the licence of the server code is to be defined by the owner (see the `main` branch).
-- No `start.sh`: the commands above are the complete build and run path.
+- No `start`: the commands above are the complete build and run path.
