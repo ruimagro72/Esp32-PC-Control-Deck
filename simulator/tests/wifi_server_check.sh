@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SIM="$ROOT/simulator"
 LOGS="$SIM/logs"
 INSTANCE="${SIM_INSTANCE:-3}"
-# Ports of an emulator instance: one rule, same as sim_ports in start.sh.
+# Ports of an emulator instance: one rule, same as sim_ports in start.
 ports() { UART=$((5555 + 10 * INSTANCE)); COSIM=$((5591 + 10 * INSTANCE)); }
 case $INSTANCE in ''|*[!0-9]*) echo "instance must be a number: $INSTANCE" >&2; exit 2 ;; esac
 ports
@@ -59,7 +59,7 @@ start_server
 TOKEN=$(curl -s -X POST "http://127.0.0.1:$SPORT/api/wifi/token" | sed -n 's/.*"token" *: *"\([^"]*\)".*/\1/p')
 [ -n "$TOKEN" ] || { echo "no token from the server (see $LOGS/wifi-server.log)" >&2; kill "$SPID"; exit 1; }
 
-# Deploy the repo Deck app over the stale copy in the throwaway card (overwrite: mcopy -o, same tool as start.sh card).
+# Deploy the repo Deck app over the stale copy in the throwaway card (overwrite: mcopy -o, same tool as start card).
 # Its data dir is paths.data of app.json = /sd/UserData/deck: deck.json there holds the test URL and the throwaway token.
 # A placeholder token would not work: main.js needs a token and calls DeckLink.wifiSetup with it (it would replace the NVS one).
 # The deck.json file is removed from the throwaway copy in cleanup, so the token is not left in the card.

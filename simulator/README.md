@@ -37,16 +37,16 @@ simulator/launcher/sim_launcher --help
 
 - The firmware images are not in this branch: `emu/firmware/manifest.json` lists them. The KryonOS v3.0.0 images come from
   the upstream release; the es3c28p image is a local build of the Deck firmware (from the KryonOS fork and the `deck` branch).
-- `simulator/SD_Card` is the default card: the folder of files this branch carries. `./start.sh card image` builds the
+- `simulator/SD_Card` is the default card: the folder of files this branch carries. `./start card image` builds the
   128 MB image `emu/storage/sd.img` from it. Without that image the launcher reports `SD card image not found` and the
   firmware runs without a card.
 
-## What needs the owner's `start.sh`
+## What needs the owner's `start`
 
-The launcher's Start, Stop, Restart, card and build buttons call `./start.sh emu ...` and `./start.sh card ...`. The
-owner's `start.sh` is not in this branch, so these buttons do not run from here as shipped. The `esp-emu` options that
-`start.sh` passes are described in `docs/simulator/emu/HARDWARE-SUPPORT.md`. Several shell checks in `tests/` also call
-`start.sh` (`run_extensive.sh`, `wifi_server_check.sh`, `ble_hci_check.sh`, `store_install_check.sh`) and fail here.
+The launcher's Start, Stop, Restart, card and build buttons call `./start emu ...` and `./start card ...`. The
+owner's `start` is not in this branch, so these buttons do not run from here as shipped. The `esp-emu` options that
+`start` passes are described in `docs/simulator/emu/HARDWARE-SUPPORT.md`. Several shell checks in `tests/` also call
+`start` (`run_extensive.sh`, `wifi_server_check.sh`, `ble_hci_check.sh`, `store_install_check.sh`) and fail here.
 
 ## Known limits
 

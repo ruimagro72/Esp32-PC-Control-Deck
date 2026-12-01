@@ -116,7 +116,7 @@ Counts (122 rows): 98 wired, 24 already wired, 0 not wired. The 10 Browse button
 
 | Control | Where | Proposed tooltip | Status |
 |---------|-------|------------------|--------|
-| Open merge wizard | `t13btn`, line 2581 | Merge wizard is not built yet. Use ./start.sh emu merge | wired |
+| Open merge wizard | `t13btn`, line 2581 | Merge wizard is not built yet. Use ./start emu merge | wired |
 | Parts dir (.wasm) | `entry_parts_dir`, line 2591 | Folder with .wasm parts. Scan reads this folder | wired |
 | Scan | `btn_parts_scan`, line 2596 | Look for .wasm parts in the parts folder | wired |
 | Check conflicts | `btn_parts_validate`, line 2597 | Check the parts list for claim and wiring conflicts | wired |
@@ -131,7 +131,7 @@ Counts (122 rows): 98 wired, 24 already wired, 0 not wired. The 10 Browse button
 |---------|-------|------------------|--------|
 | Open (Code/Build/Run) | `btn_wf_open`, line 2657 | Open a file in the workflow editor | wired |
 | Save (Code/Build/Run) | `btn_wf_save`, line 2658 | Save the workflow file. This does not save the profile | wired |
-| Build emulator (start.sh) | Simulator menu item (`on_workflow_build`) | Run the build command set in Code/Build/Run > Build cmd | wired |
+| Build emulator (start) | Simulator menu item (`on_workflow_build`) | Run the build command set in Code/Build/Run > Build cmd | wired |
 | Text filter | `entry_log_filter`, line 2733 | Show only log lines that contain this text | wired |
 | Level filter | `combo_log_level`, line 2733 | Show only lines of this level. All levels means no filter | wired |
 | Origin filter | `combo_log_origin`, line 2741 | Show only lines from this source (esp-emu, host, launcher, validation) | wired |
@@ -158,8 +158,8 @@ Counts (122 rows): 98 wired, 24 already wired, 0 not wired. The 10 Browse button
 | Simulator > Copy command | line 2812 | Copy the effective esp-emu command line to the clipboard | wired |
 | Replace image… (restarts the emulator) | line 2945 | esp-emu 1.1.0 cannot swap the card while running: if the emulator is running, it is restarted in a controlled way. | already wired |
 | Card > Eject (restarts the emulator) | line 2816 | Starts without the card (--no-sd). esp-emu 1.1.0 does not remove the card while running: controlled restart. | already wired |
-| Card > Build image from folder… | line 2819 | ./start.sh card image --force <folder> <image>: REPLACES the image (what the firmware wrote to the card is lost). | already wired |
-| Card > Extract image to folder… | line 2821 | ./start.sh card extract --force <image> <folder> | already wired |
+| Card > Build image from folder… | line 2819 | ./start card image --force <folder> <image>: REPLACES the image (what the firmware wrote to the card is lost). | already wired |
+| Card > Extract image to folder… | line 2821 | ./start card extract --force <image> <folder> | already wired |
 | Card > Open card folder | line 2822 | xdg-open simulator/SD_Card | already wired |
 | View > Configuration panel | line 2824 | Show or hide the drawer with the configuration pages | wired |
 | View > Bottom panel | line 2825 | Show or hide the bottom dock | wired |

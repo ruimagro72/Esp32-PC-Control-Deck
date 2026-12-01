@@ -52,8 +52,8 @@ on the host. The wasm toolchain is not set up in this repo: conditional.
 ## SD and storage
 
 - SD is not a plain bus part. esp-emu 1.1.0 models it with `--sd IMAGE` (SDHC image on the S3 SDMMC host). The launcher and
-  `start.sh` use it. See `emu/storage/README.md`.
-- LittleFS partition images (`./start.sh emu merge --littlefs`) are the other storage route.
+  `start` use it. See `emu/storage/README.md`.
+- LittleFS partition images (`./start emu merge --littlefs`) are the other storage route.
 
 ## Dependency on the esp-emu version
 

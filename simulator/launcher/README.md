@@ -8,8 +8,8 @@ Status 18 Nov 2026. Design and plan: [docs/simulator/launcher/](../../docs/simul
 Needs `libgtk-3-dev`, and SDL2 for the embedded canvas.
 
 ```bash
-./start.sh emu build-launcher      # or ./simulator/launcher/build.sh
-./start.sh launcher                # build if needed, then run
+./start emu build-launcher      # or ./simulator/launcher/build.sh
+./start launcher                # build if needed, then run
 ./simulator/launcher/sim_launcher --help
 ```
 
@@ -18,7 +18,7 @@ Needs `libgtk-3-dev`, and SDL2 for the embedded canvas.
 - Menus: Profile, Simulator, Card, View, Help.
 - Canvas first. The config drawer and the bottom dock are hidden by default. While stopped, the canvas shows a summary card
   of the effective configuration.
-- Simulator: Start, Stop, Restart. Runs `./start.sh emu ui` in its own process group and stops esp-emu, the host and the bridge.
+- Simulator: Start, Stop, Restart. Runs `./start emu ui` in its own process group and stops esp-emu, the host and the bridge.
 - Card: replace the SD image, eject, build an image from a folder, extract an image, open the folder. Changing the card
   restarts the emulator (the emulator cannot swap cards during a run).
 - View > Language: English source texts, Portuguese translation included. The choice is saved as `ui_lang` in `launcher.conf`.
@@ -52,10 +52,10 @@ Needs `libgtk-3-dev`, and SDL2 for the embedded canvas.
 ## Command-line equivalent
 
 ```bash
-./start.sh emu help
-./start.sh emu ui --firmware <merged.bin> [--elf <app.elf>|--no-elf] [--hw-rot 0-3] [--no-audio] \
+./start emu help
+./start emu ui --firmware <merged.bin> [--elf <app.elf>|--no-elf] [--hw-rot 0-3] [--no-audio] \
                   [--board [FILE]] [--uart-tcp [HOST:PORT]] [--net MODE] [-- <extra esp-emu args>]
-./start.sh emu run|bootlog [SECONDS] --firmware <merged.bin> [--no-elf]
+./start emu run|bootlog [SECONDS] --firmware <merged.bin> [--no-elf]
 ```
 
 Logs go to `simulator/logs/`.
@@ -63,7 +63,7 @@ Logs go to `simulator/logs/`.
 ## Compiled, not editable at runtime
 
 Panel size, pins, touch address and mirroring are in `simulator/emu/panel_config.h` and the host code. Change them there and run
-`./start.sh emu build-host`. The launcher does not apply them at runtime yet (see `docs/simulator/launcher/INTEGRATION_PLAN.md`).
+`./start emu build-host`. The launcher does not apply them at runtime yet (see `docs/simulator/launcher/INTEGRATION_PLAN.md`).
 
 ## State and config files
 

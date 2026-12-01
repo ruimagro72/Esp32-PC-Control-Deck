@@ -13,7 +13,7 @@ sources=(
 )
 
 # Launcher modules (explicit list; add new .c files here)
-for m in audio_net board_catalog config console_log emu_caps_probe firmware_mgr help_ui i18n parts_ui proc profile storage_littlefs telemetry theme validate; do
+for m in audio_net board_catalog board_gen config console_log emu_caps_probe emu_opts firmware_mgr help_ui i18n parts_ui proc profile storage_littlefs telemetry theme validate; do
   sources+=("simulator/launcher/$m.c")
 done
 

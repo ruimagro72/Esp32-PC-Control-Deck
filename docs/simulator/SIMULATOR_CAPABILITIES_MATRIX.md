@@ -2,7 +2,7 @@
 
 > Status 18 Nov 2026: reference binary is esp-emu 1.1.0. The SD rows and the LCD row are updated. Other cells were written for pre-1.1.0; where they are still right for 1.1.0, they stay. Cell texts are mostly Portuguese.
 
-Estado: factual/prático (T01, Wave 0). Fontes: `docs/simulator/emu/HARDWARE-SUPPORT.md`, `docs/simulator/emu/KRYONOS-V3.0.0-PREP.md`, `docs/simulator/emu/NOTES.md`, `docs/simulator/emu/EMULATOR-NOTES.md`, `simulator/launcher/README.md`, `start.sh`, `simulator/emu/{script.sh,lcd_touch_host.c,sim_host.h,board-es3c28p.json,panel_config.h}` e referências esp-emulator/esp-part discutidas. Sem alterações de código.
+Estado: factual/prático (T01, Wave 0). Fontes: `docs/simulator/emu/HARDWARE-SUPPORT.md`, `docs/simulator/emu/KRYONOS-V3.0.0-PREP.md`, `docs/simulator/emu/NOTES.md`, `docs/simulator/emu/EMULATOR-NOTES.md`, `simulator/launcher/README.md`, `start`, `simulator/emu/{script.sh,lcd_touch_host.c,sim_host.h,board-es3c28p.json,panel_config.h}` e referências esp-emulator/esp-part discutidas. Sem alterações de código.
 
 ## Legenda de estados
 
@@ -65,7 +65,7 @@ Estado: factual/prático (T01, Wave 0). Fontes: `docs/simulator/emu/HARDWARE-SUP
 | Áudio I2S tempo-real PCM / codec completo | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | I2C codec via regfile; PCM tempo-real via cosim externo/ferramentas; boot stock pode bloquear em I2S (ver guardas) |
 | LittleFS / spiffs interno (imagem em merge) | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | Merge pode incluir FS (`0xc90000` / layout da partição); sem imagem válida pode falhar mount (não sempre bloqueante) |
 | SDMMC / SDSPI (SD card on the emu S3) | `supported-now` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | esp-emu 1.1.0 `--sd` (SDHC image, FAT32). es3c28p tested: the firmware mounts /sd. Swap during a run not modelled. Other boards untested. |
-| `--sd` / image from `simulator/SD_Card` | `supported-now` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `./start.sh card image` builds `simulator/emu/storage/sd.img` (128 MB default). |
+| `--sd` / image from `simulator/SD_Card` | `supported-now` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `./start card image` builds `simulator/emu/storage/sd.img` (128 MB default). |
 | esp-part / alternativas de armazenamento (WASM part, backing image custom) | `needs-runtime-host` | `needs-runtime-host` | `needs-runtime-host` | `needs-runtime-host` | `needs-runtime-host` | Extensibilidade futura; requer part/tooling/suporte e integração de wiring |
 
 ## 5. Matriz — cosim e formatos de firmware
@@ -76,7 +76,7 @@ Estado: factual/prático (T01, Wave 0). Fontes: `docs/simulator/emu/HARDWARE-SUP
 | Cosim externo `--cosim-tcp`/`--cosim-log` (1.1.0) | `supported-now` (flag/transporte) / `needs-runtime-host` (fidelidade) | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | Flags presentes no esp-emu pre-1.1.0; usado por host SDL/UI. Execução/visualização completa (ex. SPI LCD, WASM parts) depende de consumer/part/modelo. |
 | Ponte Unix host↔emu (`--unix` no host, socat UNIX↔TCP) | `conditional(version/tool,socat)` | `conditional(version/tool,socat)` | `conditional(version/tool,socat)` | `conditional(version/tool,socat)` | `conditional(version/tool,socat)` | `sim_host`/CLI/launcher suportam Unix socket no lado do host; **esp-emu pre-1.1.0 não tem `--cosim-unix` (TCP interno)**, ponte socat necessária |
 | esp-part WASM (GPIO/I2C/SPI/UART/PWM/ADC/EN, wiring) | `needs-runtime-host` | `needs-runtime-host` | `needs-runtime-host` | `needs-runtime-host` | `needs-runtime-host` | Parts não incluídas; toolchain/ABI e claims por device necessários (ex. LCD+touch) |
-| Firmware merged (bootloader+partitions+app[+fs]) | `supported-now` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | es3c28p: `start.sh emu merge/ui`; v3: merge de split assets documentado |
+| Firmware merged (bootloader+partitions+app[+fs]) | `supported-now` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | es3c28p: `start emu merge/ui`; v3: merge de split assets documentado |
 | Firmware split (bootloader/partitions/app com offsets) | `conditional(version/tool)` | `supported-now` | `supported-now` | `supported-now` | `supported-now` | Assets KryonOS v3.0.0 publicados com SHA256; requer merge para esp-emu |
 | ELF (símbolos, BLE hooks, debug) | `supported-now` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | Builds locais fornecem ELF; releases v3 **sem ELF** |
 | UF2 | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | `conditional(version/tool)` | Não é formato primário no fluxo esp-emu deste repo; converter para bin/merged quando aplicável |
@@ -96,4 +96,4 @@ Estado: factual/prático (T01, Wave 0). Fontes: `docs/simulator/emu/HARDWARE-SUP
 - `docs/simulator/emu/KRYONOS-V3.0.0-PREP.md` — assets/offsets/SHA256 v3, specs por board, viabilidade e passos.
 - `simulator/launcher/README.md` / `INTEGRATION_PLAN.md` — parâmetros editáveis vs compilados, integração alvo.
 - `docs/simulator/emu/NOTES.md`, `docs/simulator/emu/EMULATOR-NOTES.md` — achados de boot/cosim/SPI/UI.
-- `start.sh emu help` — CLI de merge/run/bootlog/ui/console.
+- `start emu help` — CLI de merge/run/bootlog/ui/console.

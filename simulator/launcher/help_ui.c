@@ -7,7 +7,7 @@
 #include "help_ui.h"
 #include "i18n.h"
 
-#define HELP_DOC_REL "docs/simulator/LAUNCHER-HELP.md"        /* from the repo root (start.sh runs there) */
+#define HELP_DOC_REL "docs/simulator/LAUNCHER-HELP.md"        /* from the repo root (start runs there) */
 #define HELP_DOC_FROM_BIN "../../docs/simulator/LAUNCHER-HELP.md" /* from simulator/launcher/ (the binary's folder) */
 
 static GtkWidget *contents_win;

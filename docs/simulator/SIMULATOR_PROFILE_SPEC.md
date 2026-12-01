@@ -9,15 +9,15 @@ Estado: rascunho factual (T01, Wave 0). Baseado em código/docs do repo e notas 
 - Unificar num **perfil** a configuração de simulação: alvo/board, firmware/imagem, hardware/periféricos, opções de emulação, cosim/parts, execução e artefactos.
 - Fluxo único de trabalho: **perfil → firmware → config HW/perif/emu → validar → run/monitor → guardar/exportar**.
 - Integrar GUI (launcher GTK) com **canvas SDL embutido** (host de cosim in-process) e subprocesso **esp-emu** externo.
-- Reduzir divergência entre `start.sh emu`, `simulator/launcher/*`, `simulator/emu/*` e binários pré-construídos (ex. KryonOS v3).
+- Reduzir divergência entre `start emu`, `simulator/launcher/*`, `simulator/emu/*` e binários pré-construídos (ex. KryonOS v3).
 - Preparar extensibilidade para cosim **in-process** (`--cosim-board`, WASM parts) e mapeamento de armazenamento (`--sd`, esp-part/alternativas) sem acoplar tudo a TCP.
 
 ## 2. Componentes e papéis
 
 | Componente | Papel | Estado atual |
 |---|---|---|
-| `start.sh emu` | CLI orquestradora: `info/merge/build-host/run/bootlog/ui/console`; defaults es3c28p (`simulator/build/merged-emu.bin`, ELF emu), `--chip esp32s3 --psram-size 8M`, `--uart-tcp 127.0.0.1:5555`, cosim TCP em `ui`, áudio `--i2s-wav simulator/logs/i2s_out.wav` | Implementado; merge/run/ui/bootlog focados em es3c28p (KryonOS v3 requer passos manuais conforme prep) |
-| `simulator/launcher/*` (`sim_launcher.c`, `config.c/h`, `proc.c/h`) | GUI GTK3 de controlo/config; invoca `./start.sh emu ui`; gere start/stop/restart por process group; persiste `launcher.conf`; escreve `.hw_board`/`.hw_rotation` | Implementado (processo externo host+emu) |
+| `start emu` | CLI orquestradora: `info/merge/build-host/run/bootlog/ui/console`; defaults es3c28p (`simulator/build/merged-emu.bin`, ELF emu), `--chip esp32s3 --psram-size 8M`, `--uart-tcp 127.0.0.1:5555`, cosim TCP em `ui`, áudio `--i2s-wav simulator/logs/i2s_out.wav` | Implementado; merge/run/ui/bootlog focados em es3c28p (KryonOS v3 requer passos manuais conforme prep) |
+| `simulator/launcher/*` (`sim_launcher.c`, `config.c/h`, `proc.c/h`) | GUI GTK3 de controlo/config; invoca `./start emu ui`; gere start/stop/restart por process group; persiste `launcher.conf`; escreve `.hw_board`/`.hw_rotation` | Implementado (processo externo host+emu) |
 | `simulator/emu/lcd_touch_host.c` + `panel_config.h` | Host cosim SDL2 (TCP/Unix): claims SPI LCD + I2C touch, framebuffer ILI9341-like, modelo FT6336G mínimo, rato→touch, debug, rotação HW/estado | Implementado; resolução/pinos/touch maioritariamente compilados por perfil/build |
 | `simulator/emu/sim_host.c/.h` | API embebível/refactor do host: config, connect/disconnect, net thread, attach SDL standalone/native (`SDL_CreateWindowFrom`), step/render, input/resize/keys, state | Scaffolding/API presente (base para integração canvas) |
 | `esp-emu` (binário, v1.1.0 no repo) | Motor de emulação ESP32-S3 separado: firmware/ELF, PSRAM/flash, UART/USB-CDC, Wi-Fi/BLE, I2S WAV, cosim `--cosim-board` e `--cosim-tcp`, control/trace/GDB conforme suporte | Externo; **não modificado pelo repo** |
@@ -91,17 +91,17 @@ Base: `docs/simulator/launcher/INTEGRATION_PLAN.md`.
 - **Fluxo normal:** sem `lcd_touch_host` como janela/processo separado; standalone host mantido opcional durante migração.
 - **Riscos/notas:** integração SDL+GTK sensível (X11 foco/resize/coords); resolução/pinos runtime exigem refactor (hoje `panel_config.h`/compile-time em muitos casos).
 
-## 6. Integração com `start.sh emu`, `simulator/launcher/*`, `simulator/emu/sim_host`
+## 6. Integração com `start emu`, `simulator/launcher/*`, `simulator/emu/sim_host`
 
 | Área | Contrato / comportamento esperado |
 |---|---|
-| `start.sh emu info` | Paths, existência de artefactos, versões esp-emu/esptool |
-| `start.sh emu merge [--env|--out|--littlefs]` | Produz merged (es3c28p default paths) |
-| `start.sh emu build-host` | Compila `lcd_touch_host` (+ `sim_host.c`) com SDL2 |
-| `start.sh emu run/bootlog [s]` | Execução headless/serial com `--firmware/--elf/--no-elf/--board/--uart-tcp` |
-| `start.sh emu ui` | esp-emu `--cosim-tcp` + host SDL; reinicia em exit code 42 (mudança `hw_rot/board_state`); grava I2S WAV por default |
-| `start.sh emu console` | Liga a `--uart-tcp` via socat/nc |
-| Launcher | Campos: board, firmware source/path, cosim board JSON, LCD W/H override (persistido), HW rot, scale, UART TCP, `--net user`, I2S WAV, extra args; aplica via CLI/start.sh e ficheiros de estado |
+| `start emu info` | Paths, existência de artefactos, versões esp-emu/esptool |
+| `start emu merge [--env|--out|--littlefs]` | Produz merged (es3c28p default paths) |
+| `start emu build-host` | Compila `lcd_touch_host` (+ `sim_host.c`) com SDL2 |
+| `start emu run/bootlog [s]` | Execução headless/serial com `--firmware/--elf/--no-elf/--board/--uart-tcp` |
+| `start emu ui` | esp-emu `--cosim-tcp` + host SDL; reinicia em exit code 42 (mudança `hw_rot/board_state`); grava I2S WAV por default |
+| `start emu console` | Liga a `--uart-tcp` via socat/nc |
+| Launcher | Campos: board, firmware source/path, cosim board JSON, LCD W/H override (persistido), HW rot, scale, UART TCP, `--net user`, I2S WAV, extra args; aplica via CLI/start e ficheiros de estado |
 | sim_host API | `sim_host_config_init/create/destroy`, `connect/start_net`, `video_init_standalone|video_attach_native`, `step/poll_sdl_events/render`, `handle_*`, `load/save_state`, `exit_code` (42=reboot) |
 
 ## 7. esp-emulator pre-1.1.0 / lab (capacidades relevantes ao perfil)
@@ -134,18 +134,18 @@ Limits observed on 1.1.0: no WASM LCD part (the LCD comes from the cosim client 
 | Limite | Impacto | Mitigação/nota |
 |---|---|---|
 | Motor esp-emu externo | Não controlado pelo repo; capacidades variam por versão | Pin and test with the 1.1.0 binary in the repo; registar versão no perfil |
-| SDMMC/SDSPI on the S3 | pre-1.1.0 had no `--sd`; 1.1.0 has it | Use `--sd` on 1.1.0 (`./start.sh card image`); `ESP_EMU_SKIP_AUDIO` no longer skips SD |
+| SDMMC/SDSPI on the S3 | pre-1.1.0 had no `--sd`; 1.1.0 has it | Use `--sd` on 1.1.0 (`./start card image`); `ESP_EMU_SKIP_AUDIO` no longer skips SD |
 | Pinos/resolução host parcialmente compilados | Runtime config incompleta (`panel_config.h`, perfis em host) | Editar+rebuild host; refactor para config runtime (sim_host/panel dinâmico) |
 | Releases sem ELF | Menos símbolos/interceções/BLE hooks/debug | `--no-elf`; obter ELF de build local do tag quando necessário |
 | LCD/touch é diferencial nosso | Paridade depende de host/claims/parts, não só do core emu | Manter host/board JSON/parts por board; validar SPI/I2C routing |
 | cosim TCP internal (1.1.0) | Ponte Unix não elimina TCP interno | Migrar para parts in-process quando viável |
-| `simulator/SD_Card` (~37 MB) vs the 3.36 MB FS partition | Does not fit the FS partition | Use the `--sd` image (`./start.sh card image`, 128 MB default) |
+| `simulator/SD_Card` (~37 MB) vs the 3.36 MB FS partition | Does not fit the FS partition | Use the `--sd` image (`./start card image`, 128 MB default) |
 | Firmware release sem guardas emu | Pode WDT/hang (I2S/SD/ADC/periféricos) | Validar por bootlog; builds emu com `ESP_EMU_SKIP_AUDIO` no es3c28p |
 
 ## 10. Critérios de aceitação do perfil (práticos)
 
 - Perfil identifica univocamente target + firmware/artefactos + runtime + cosim.
 - `validar` reporta limites (`blocked-by-emu`, `needs-runtime-host`, etc.) antes de correr.
-- Comandos gerados equivalentes/reprodutíveis via `start.sh emu` ou args esp-emu explícitos.
+- Comandos gerados equivalentes/reprodutíveis via `start emu` ou args esp-emu explícitos.
 - Artefactos e checksums rastreáveis; logs/screenshots associados à execução.
 - Sem apagar/alterar ficheiros não relacionados; integração preserva fluxo es3c28p existente.

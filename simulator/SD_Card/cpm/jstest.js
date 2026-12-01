@@ -1,0 +1,2 @@
+jsRan = cpmArgs;
+42;

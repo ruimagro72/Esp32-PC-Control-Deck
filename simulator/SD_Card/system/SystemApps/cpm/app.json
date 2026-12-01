@@ -1,0 +1,11 @@
+{
+  "name": "CP/M",
+  "packageName": "dev.controldeck.cpm",
+  "version": "0.1.0",
+  "author": "ESP32 PC Control Deck",
+  "description": "CP/M 2.2 on a Z80 (RunCPM)",
+  "type": "App",
+  "category": "System",
+  "api": 2,
+  "main": "main.js"
+}

@@ -106,10 +106,10 @@ echo "Extensive simulator test battery"
 echo "root=$ROOT ts=$TS"
 
 # 1. Syntax / static
-run "bash -n start.sh" bash -n start.sh
+run "bash -n start" bash -n start
 export PATH="$ROOT/simulator/tests/.tools/bin:$PATH"
 if command -v shellcheck >/dev/null 2>&1; then
-  run "shellcheck start.sh (warnings non-fatal)" bash -lc 'shellcheck -S warning start.sh || true; exit 0'
+  run "shellcheck start (warnings non-fatal)" bash -lc 'shellcheck -S warning start || true; exit 0'
 else
   echo "FAIL: shellcheck not found (install system shellcheck or place binary at simulator/tests/.tools/bin/shellcheck)"
   fail=$((fail+1))
@@ -117,17 +117,17 @@ fi
 
 # 2. Builds
 run "launcher build.sh" ./simulator/launcher/build.sh
-run "emu build-host" ./start.sh emu build-host
+run "emu build-host" ./start emu build-host
 run "mockup_studio build.sh" ./simulator/mockup_studio/build.sh
 
 # 3. CLI help/info/merge dry-run matrix
-run "emu help" bash -lc './start.sh emu help >/dev/null'
-run "emu info" bash -lc './start.sh emu info >/dev/null'
-run "emu merge --help" bash -lc './start.sh emu merge --help >/dev/null'
+run "emu help" bash -lc './start emu help >/dev/null'
+run "emu info" bash -lc './start emu info >/dev/null'
+run "emu merge --help" bash -lc './start emu merge --help >/dev/null'
 for b in es3c28p esp32-s3-devkitc-1-n16r8 lilygo-t-deck lilygo-t-hmi m5stack-cardputer; do
-  run "emu merge --dry-run --board $b" bash -lc "./start.sh emu merge --dry-run --board '$b' >/dev/null"
+  run "emu merge --dry-run --board $b" bash -lc "./start emu merge --dry-run --board '$b' >/dev/null"
 done
-bounded_run "emu ui --help-ish (no display, killed after 2 s)" ./start.sh emu ui --help
+bounded_run "emu ui --help-ish (no display, killed after 2 s)" ./start emu ui --help
 
 # 4. Launcher headless/help
 run "sim_launcher --help" bash -lc './simulator/launcher/sim_launcher --help >/dev/null'
@@ -197,19 +197,19 @@ battery_arg_parity() {  # launcher_config_battery_arg and emu.sh give byte-ident
 JSBAT='js console.log(Device.hasBattery()+" "+Device.getBatteryPercent()+" "+Device.getBatteryVoltage().toFixed(2)+" "+Device.isCharging())'
 battery_emu() {  # percent drops with time_scale 60; present=false reads 0 / 0.00 V
   local out="$TSCRATCH/bat.png" l1 l2 p1 p2
-  "$ROOT/start.sh" emu shot --instance 60 --profile test-battery --secs 70 --cmd "$JSBAT" --cmd 'wait 20' --cmd "$JSBAT" --out "$out" >/dev/null 2>&1
+  "$ROOT/start" emu shot --instance 60 --profile test-battery --secs 70 --cmd "$JSBAT" --cmd 'wait 20' --cmd "$JSBAT" --out "$out" >/dev/null 2>&1
   l1="$(grep -E '^(true|false) [0-9]+ ' "${out%.*}.console.txt" | sed -n 1p)"; l2="$(grep -E '^(true|false) [0-9]+ ' "${out%.*}.console.txt" | sed -n 2p)"
   echo "first: $l1 / second: $l2"
   p1="$(cut -d' ' -f2 <<<"$l1")"; p2="$(cut -d' ' -f2 <<<"$l2")"
   [ -n "$p1" ] && [ -n "$p2" ] && [ "$p2" -lt "$p1" ] || return 1
   out="$TSCRATCH/bat-absent.png"
-  "$ROOT/start.sh" emu shot --instance 60 --profile test-battery-absent --secs 50 --cmd "$JSBAT" --out "$out" >/dev/null 2>&1
+  "$ROOT/start" emu shot --instance 60 --profile test-battery-absent --secs 50 --cmd "$JSBAT" --out "$out" >/dev/null 2>&1
   grep -qx 'false 0 0.00 false' "${out%.*}.console.txt"
 }
 rotation_dims() {  # host dump follows the firmware rotation: 0,2 = 240x320, 1,3 = 320x240
   local r want got
   for r in 0 1 2 3; do
-    "$ROOT/start.sh" emu shot --instance 60 --secs 50 --cmd "rotate $r" --cmd 'wait 12' --out "$TSCRATCH/rot$r.png" >/dev/null 2>&1
+    "$ROOT/start" emu shot --instance 60 --secs 50 --cmd "rotate $r" --cmd 'wait 12' --out "$TSCRATCH/rot$r.png" >/dev/null 2>&1
     got="$(identify -format '%wx%h' "$TSCRATCH/rot$r.png" 2>/dev/null)"
     want=240x320; [ $((r & 1)) -eq 1 ] && want=320x240
     echo "rotate $r: $got (want $want)"
@@ -218,7 +218,7 @@ rotation_dims() {  # host dump follows the firmware rotation: 0,2 = 240x320, 1,3
 }
 wifi_cancel_state() {  # Settings > Connections > Wi-Fi > scan list > Cancel returns to state 6 (SETTINGS_WIFI)
   local out="$TSCRATCH/wifi-cancel.png" last
-  "$ROOT/start.sh" emu shot --instance 60 --secs 60 --net user --wifi-ssid myssid --wifi-auth open --wifi-password "" \
+  "$ROOT/start" emu shot --instance 60 --secs 60 --net user --wifi-ssid myssid --wifi-auth open --wifi-password "" \
     --cmd 'tap 120 177' --cmd 'tap 60 56' --cmd 'tap 120 70' --cmd 'tap 120 140' --cmd 'wait 10' --cmd 'tap 120 300' --cmd 'wait 3' --cmd 'state' \
     --out "$out" >/dev/null 2>&1
   last="$(grep '^state=' "${out%.*}.console.txt" | tail -n 1)"
@@ -227,13 +227,13 @@ wifi_cancel_state() {  # Settings > Connections > Wi-Fi > scan list > Cancel ret
 }
 run_gated "battery: profile round trip" "grep -q launcher_config_battery_arg '$ROOT/simulator/launcher/config.h' && grep -q battery '$ROOT/simulator/launcher/profile.c'" \
   "package P7 (profile battery block) not in the tree" battery_roundtrip
-run_gated "battery: C and emu.sh arguments identical" "grep -q launcher_config_battery_arg '$ROOT/simulator/launcher/config.c' && grep -q 'i2c-dev' '$ROOT/scripts/emu.sh'" \
+run_gated "battery: C and emu.sh arguments identical" "grep -q launcher_config_battery_arg '$ROOT/simulator/launcher/config.c' && grep -q 'i2c-dev' '$ROOT/the former bash version'" \
   "package P6/P7 (emu.sh battery argument, config.c helper) not in the tree" battery_arg_parity
 if [ "${EXT_SKIP_EMU:-0}" = 1 ]; then
   run_skip "battery: emulator percent drops" "EXT_SKIP_EMU=1"; run_skip "rotation: host dump follows firmware" "EXT_SKIP_EMU=1"; run_skip "wifi: Cancel returns to Settings Wi-Fi" "EXT_SKIP_EMU=1"
 else
-  run_gated "battery: emulator percent drops" "[ -f '$ROOT/firmware/src/Hal/Boards/es3c28p/SimBattery.cpp' ] && grep -q 'i2c-dev' '$ROOT/scripts/emu.sh' && fw_fresh" \
-    "package P5/P6 missing or merged-emu.bin older than the firmware sources (rebuild: ./start.sh build, ./start.sh emu merge)" battery_emu
+  run_gated "battery: emulator percent drops" "[ -f '$ROOT/firmware/src/Hal/Boards/es3c28p/SimBattery.cpp' ] && grep -q 'i2c-dev' '$ROOT/the former bash version' && fw_fresh" \
+    "package P5/P6 missing or merged-emu.bin older than the firmware sources (rebuild: ./start build, ./start emu merge)" battery_emu
   run_gated "rotation: host dump follows firmware" "grep -q 'hw rotation ->' '$ROOT/simulator/emu/sim_host.c' && [ '$ROOT/simulator/emu/lcd_touch_host' -nt '$ROOT/simulator/emu/sim_host.c' ]" \
     "package P6 (host follows MADCTL) not in the tree or lcd_touch_host not rebuilt" rotation_dims
   run_gated "wifi: Cancel returns to Settings Wi-Fi" "fw_fresh" \

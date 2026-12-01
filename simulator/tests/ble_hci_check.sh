@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SIM="$ROOT/simulator"
 LOGS="$SIM/logs"
 INSTANCE="${SIM_INSTANCE:-4}"
-# Ports of an emulator instance: one rule, same as sim_ports in start.sh.
+# Ports of an emulator instance: one rule, same as sim_ports in start.
 ports() { UART=$((5555 + 10 * INSTANCE)); }
 case $INSTANCE in ''|*[!0-9]*) echo "instance must be a number: $INSTANCE" >&2; exit 2 ;; esac
 ports

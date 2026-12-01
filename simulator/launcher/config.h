@@ -67,15 +67,15 @@ typedef struct {
     bool audio;
     char custom_firmware_path[LAUNCHER_MAX_PATH];
     /* Hardware overrides / editable params */
-    char cosim_board_path[LAUNCHER_MAX_PATH]; /* passed as --board <path> to start.sh emu ui (cosim board json) */
+    char cosim_board_path[LAUNCHER_MAX_PATH]; /* passed as --board <path> to start emu ui (cosim board json) */
     int lcd_w; /* 0 = board/profile default */
     int lcd_h; /* 0 = board/profile default */
     /* Optional profile path (JSON). If set, launcher may prefer loading/migrating from it. */
     char profile_path[LAUNCHER_MAX_PATH];
     /* --- T20: storage/audio/net helper state (delegated types) --- */
     slfs_config_t storage;        /* LittleFS image/partition/mount + SD model (SD via esp-emu 1.1.0 --sd) */
-    /* SD card image mounted with esp-emu --sd (1.1.0). Default image is emu/storage/sd.img (start.sh adds it by itself). */
-    bool sd_enabled;                          /* default 1; 0 => start.sh emu run --no-sd */
+    /* SD card image mounted with esp-emu --sd (1.1.0). Default image is emu/storage/sd.img (start adds it by itself). */
+    bool sd_enabled;                          /* default 1; 0 => start emu run --no-sd */
     char sd_image_path[LAUNCHER_MAX_PATH];    /* default LAUNCHER_SD_DEFAULT_IMAGE */
     char sd_dir[LAUNCHER_MAX_PATH];           /* SD card folder synced into sd_image_path on Start; "" = none */
     launcher_battery_t battery;               /* es3c28p simulated battery, see launcher_config_battery_arg */
@@ -119,7 +119,7 @@ typedef struct {
 
 #define LAUNCHER_SD_DEFAULT_IMAGE "simulator/emu/storage/sd.img"
 
-/* SD card args for the "start.sh emu run" line. Pre = before the "--" separator (" --no-sd" or ""),
+/* SD card args for the "start emu run" line. Pre = before the "--" separator (" --no-sd" or ""),
  * tail = after it (" --sd 'path'" only when a non-default image is selected). Both return 0 or -1 (buffer too small). */
 int launcher_config_sd_pre_args(const launcher_config_t *cfg, char *buf, size_t buflen);
 int launcher_config_sd_tail_args(const launcher_config_t *cfg, char *buf, size_t buflen);

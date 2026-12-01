@@ -267,7 +267,7 @@ int slfs_build_merge_args(const slfs_config_t *cfg, char *buf, size_t buflen,
         return 0;
     }
 
-    /* start.sh merge accepts --littlefs <img> in this repo's flow. */
+    /* start merge accepts --littlefs <img> in this repo's flow. */
     int n = snprintf(buf, buflen, "--littlefs %s", cfg->littlefs.image_path);
     if (n < 0 || (size_t)n >= buflen) return -1;
     slfs_copy_str(note_out, note_len,

@@ -138,6 +138,16 @@ void fw_artifacts_init(fw_artifacts_t *a) {
     a->off_fs = FW_OFF_FS;
 }
 
+/* A full flash image has the partition table magic (AA 50) at 0x8000, whatever the file is called. */
+static bool is_full_flash_image(const char *path) {
+    unsigned char m[2];
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    bool ok = fseek(f, 0x8000, SEEK_SET) == 0 && fread(m, 1, 2, f) == 2 && m[0] == 0xAA && m[1] == 0x50;
+    fclose(f);
+    return ok;
+}
+
 static void detect_file_role(const char *path, fw_artifacts_t *a) {
     const char *base = path_basename(path);
     uint64_t sz = fw_file_size(path);
@@ -153,7 +163,7 @@ static void detect_file_role(const char *path, fw_artifacts_t *a) {
     if (strcmp(base, "partitions.bin") == 0) {
         fw_set_str(a->partitions, sizeof(a->partitions), path); a->size_partitions = sz; return;
     }
-    if (strcmp(base, "firmware.bin") == 0 || strcmp(base, "app.bin") == 0) {
+    if ((strcmp(base, "firmware.bin") == 0 || strcmp(base, "app.bin") == 0) && !is_full_flash_image(path)) {
         fw_set_str(a->app, sizeof(a->app), path); a->size_app = sz; return;
     }
     if (strcmp(base, "littlefs.bin") == 0 || strcmp(base, "spiffs.bin") == 0 || contains_ci(base, "littlefs")) {

@@ -1,6 +1,6 @@
 # Emulador ESP32-PC-Control-Deck (esp-emulator) — Notas e análise
 
-> **Historical analysis (16 Nov 2026), superseded.** Written in Portuguese. It describes an earlier esp-emu build and older paths (`simulator/esp-emu/`). Current state (18 Nov 2026): reference binary esp-emu 1.1.0; SD through `--sd` (`./start.sh card image`); LCD and touch through the cosim client. See `HARDWARE-SUPPORT.md`. Kept as a record of the work.
+> **Historical analysis (16 Nov 2026), superseded.** Written in Portuguese. It describes an earlier esp-emu build and older paths (`simulator/esp-emu/`). Current state (18 Nov 2026): reference binary esp-emu 1.1.0; SD through `--sd` (`./start card image`); LCD and touch through the cosim client. See `HARDWARE-SUPPORT.md`. Kept as a record of the work.
 
 Documento de referência para o trabalho de emulação/simulação do projeto (ES3C28P / KryonOS / Deck). Criado para consolidar decisões, testes, documentação relevante e próximos passos.
 
@@ -18,7 +18,7 @@ Documento de referência para o trabalho de emulação/simulação do projeto (E
 ## 2) Alvo e artefactos
 
 - **Firmware:** `env:es3c28p` (ESP32-S3, 16 MB flash QIO, PSRAM OPI/qio_opi, ILI9341 240x320, touch FT6336G I2C, SD_MMC 4-bit, áudio I2S/ES8311, Wi-Fi, BLE, USB CDC).
-- **Build:** `./start.sh build` ou `pio run -e es3c28p` em `firmware/`.
+- **Build:** `./start build` ou `pio run -e es3c28p` em `firmware/`.
 - **Artefactos:** `firmware/.pio/build/es3c28p/` (`bootloader.bin`, `partitions.bin`, `firmware.bin`, `firmware.elf`, `littlefs.bin` quando gerado).
 - **Partições (detetadas):** nvs@0x9000, otadata@0xe000, app0@0x10000, app1@0x650000, spiffs/littlefs@0xc90000, coredump@0xff0000.
 - **Imagem merged (exemplo):**
@@ -107,7 +107,7 @@ Documento de referência para o trabalho de emulação/simulação do projeto (E
 4. **Validar BLE:** `--ble-hci tcp` + Bumble (e depois hci0 se necessário) com cenários do firmware.
 5. **SD:** investigar/implementar estratégia para `simulator/SD_Card` (imagem, partição de dados ou mecanismo suportado).
 6. **LED/indicadores:** *part* simples (GPIO/LEDC) e, se necessário, modelo WS2812.
-7. **Integrar em `start.sh`:** quando estável, expor comandos de emulação no entry point único.
+7. **Integrar em `start`:** quando estável, expor comandos de emulação no entry point único.
 
 ---
 *Última atualização deste documento: gerado durante sessão de análise/PoC; rever após afinações.*

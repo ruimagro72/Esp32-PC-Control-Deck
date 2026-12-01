@@ -32,8 +32,8 @@ msgstr "• Modos de execução e filtro/export de logs: concluído\n"
 msgid "SD card image not found (esp-emu 1.1.0 supports --sd)"
 msgstr "Imagem do cartão SD não encontrada (esp-emu 1.1.0 suporta --sd)"
 
-msgid "Card > Build image from folder… or ./start.sh card image"
-msgstr "Cartão > Construir imagem a partir de pasta… ou ./start.sh card image"
+msgid "Card > Build image from folder… or ./start card image"
+msgstr "Cartão > Construir imagem a partir de pasta… ou ./start card image"
 
 msgid "Parallel display needs runtime host/dedicated model (needs-runtime-host)"
 msgstr "Display paralelo requer runtime host/modelo dedicado (needs-runtime-host)"
@@ -359,8 +359,8 @@ msgstr "Build terminado (ver logs). Tools/exit condicionais ao ambiente."
 msgid "[workflow] running build..."
 msgstr "[workflow] a executar build..."
 
-msgid "Running: build via start.sh (conditional: toolchain present)"
-msgstr "A executar: build via start.sh (conditional: toolchain presente)"
+msgid "Running: build via start (conditional: toolchain present)"
+msgstr "A executar: build via start (conditional: toolchain presente)"
 
 msgid "[workflow] failed to start build (tool missing?)"
 msgstr "[workflow] falha ao iniciar build (ferramenta ausente?)"
@@ -389,8 +389,8 @@ msgstr "[card] terminado (%s, estado %d)"
 msgid "[card] another build/card process is still running"
 msgstr "[card] outro processo de build/cartão ainda em execução"
 
-msgid "[card] failed to start start.sh card"
-msgstr "[card] falha ao iniciar start.sh card"
+msgid "[card] failed to start start card"
+msgstr "[card] falha ao iniciar start card"
 
 msgid "Stop the emulator before rebuilding the card image (the image is mounted by esp-emu)."
 msgstr "Pare o emulador antes de reconstruir a imagem do cartão (a imagem está montada pelo esp-emu)."
@@ -644,8 +644,8 @@ msgstr "Arranca sem cartão (--no-sd). O esp-emu 1.1.0 não remove o cartão dur
 msgid "Build image from folder…"
 msgstr "Construir imagem a partir de pasta…"
 
-msgid "./start.sh card image --force <folder> <image>: REPLACES the image (what the firmware wrote to the card is lost)."
-msgstr "./start.sh card image --force <pasta> <imagem>: SUBSTITUI a imagem (o que o firmware escreveu no cartão perde-se)."
+msgid "./start card image --force <folder> <image>: REPLACES the image (what the firmware wrote to the card is lost)."
+msgstr "./start card image --force <pasta> <imagem>: SUBSTITUI a imagem (o que o firmware escreveu no cartão perde-se)."
 
 msgid "Extract image to folder…"
 msgstr "Extrair imagem para pasta…"
@@ -848,8 +848,8 @@ msgstr "Procurar…"
 msgid "Build cmd:"
 msgstr "Comando de build:"
 
-msgid "Build (start.sh)"
-msgstr "Build (start.sh)"
+msgid "Build (start)"
+msgstr "Build (start)"
 
 msgid "Canvas: ui+embedded host (sim_host) | detached"
 msgstr "Canvas: host embutido (sim_host) | desligado"
@@ -1347,8 +1347,8 @@ msgstr "Índice da ranhura SD (campo antigo mantido no perfil)"
 msgid "Chip-select GPIO for SPI SD (legacy field kept in the profile)"
 msgstr "GPIO de seleção de chip para SD em SPI (campo antigo mantido no perfil)"
 
-msgid "Merge wizard is not built yet. Use ./start.sh emu merge"
-msgstr "O assistente de fusão ainda não está implementado. Use ./start.sh emu merge"
+msgid "Merge wizard is not built yet. Use ./start emu merge"
+msgstr "O assistente de fusão ainda não está implementado. Use ./start emu merge"
 
 msgid "Folder with .wasm parts. Scan reads this folder"
 msgstr "Pasta com partes .wasm. A pesquisa lê esta pasta"
@@ -1552,16 +1552,16 @@ msgid "Read-only status. Set GDB and Trace in Runtime/Audio/Network."
 msgstr "Só de leitura. Defina o GDB e o Trace em Runtime/Audio/Network."
 
 #: sim_launcher.c
-msgid "Build emulator (start.sh)"
-msgstr "Compilar emulador (start.sh)"
+msgid "Build emulator (start)"
+msgstr "Compilar emulador (start)"
 
 #: sim_launcher.c
 msgid "Run the build command set in Code/Build/Run > Build cmd"
 msgstr "Executa o comando de compilação definido em Code/Build/Run > Build cmd"
 
 #: sim_launcher.c
-msgid "Command run by Simulator > Build emulator (start.sh)"
-msgstr "Comando executado por Simulator > Build emulator (start.sh)"
+msgid "Command run by Simulator > Build emulator (start)"
+msgstr "Comando executado por Simulator > Build emulator (start)"
 
 #: sim_launcher.c
 msgid "Parts report: %d items, %d errors, %d warnings"

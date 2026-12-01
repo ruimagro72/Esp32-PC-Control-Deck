@@ -59,17 +59,19 @@ typedef struct {
 } sim_profile_mcu_t;
 
 typedef struct {
+    char key[SIM_PROFILE_MAX_SHORT];    /* e.g. "sda" */
+    char value[SIM_PROFILE_MAX_SHORT];  /* GPIO number as text, or string; "" = null */
+} sim_profile_pin_t;
+
+typedef struct {
     int width;
     int height;
     int orientation; /* 0-3 */
     int hw_rotation; /* from display.overrides.hw_rotation, 0-3, -1 unset */
     char panel_name[SIM_PROFILE_MAX_SHORT];
+    sim_profile_pin_t pins[SIM_PROFILE_MAX_PINS]; /* JSON display.pins (cs dc sclk mosi miso bl rst) */
+    size_t pin_count;
 } sim_profile_display_t;
-
-typedef struct {
-    char key[SIM_PROFILE_MAX_SHORT];    /* e.g. "sda" */
-    char value[SIM_PROFILE_MAX_SHORT];  /* GPIO number as text, or string; "" = null */
-} sim_profile_pin_t;
 
 typedef struct {
     char controller[SIM_PROFILE_MAX_SHORT];

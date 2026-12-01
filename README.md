@@ -13,7 +13,7 @@ simulator/launcher/build.sh         # GTK3 launcher
 simulator/launcher/sim_launcher
 ```
 
-Parts, limits and what needs the owner's `start.sh`: [`simulator/README.md`](simulator/README.md).
+Parts, limits and what needs the owner's `start`: [`simulator/README.md`](simulator/README.md).
 Full documentation: [`docs/simulator/README.md`](docs/simulator/README.md).
 
 Licence: free for the KryonOS team; other use by consultation. See [`SIMULATOR-LICENSE.md`](SIMULATOR-LICENSE.md).

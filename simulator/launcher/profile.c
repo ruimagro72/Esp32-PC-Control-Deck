@@ -419,6 +419,8 @@ static bool parse_mcu(jcur_t *c, sim_profile_mcu_t *m) {
     }
 }
 
+static bool parse_pin_map(jcur_t *c, sim_profile_pin_t *pins, size_t max_pins, size_t *count);
+
 static bool parse_display(jcur_t *c, sim_profile_display_t *d) {
     if (!jexpect_obj_start(c)) return false;
     jskip_ws(c); if (jconsume(c,'}')) return true;
@@ -435,6 +437,7 @@ static bool parse_display(jcur_t *c, sim_profile_display_t *d) {
                     else { if(!jskip_value(c)){free(pk);free(k);return false;} }
                     free(pk); jskip_ws(c); if(jconsume(c,'}')) break; if(!jconsume(c,',')){free(k);return false;} }
             }
+        } else if (strcmp(k,"pins")==0) { if(!parse_pin_map(c,d->pins,SIM_PROFILE_MAX_PINS,&d->pin_count)){free(k);return false;}
         } else if (strcmp(k,"overrides")==0) {
             if (!jexpect_obj_start(c)) {free(k);return false;}
             jskip_ws(c); if(!jconsume(c,'}')){
@@ -915,7 +918,16 @@ int sim_profile_save_json(const sim_profile_t *p, const char *profile_path, sim_
             p->board_hardware.display.width, p->board_hardware.display.height,
             p->board_hardware.display.orientation,
             p->board_hardware.display.hw_rotation >= 0 ? p->board_hardware.display.hw_rotation : 0);
-    json_escape(f,p->board_hardware.display.panel_name); fprintf(f, " } },\n");
+    json_escape(f,p->board_hardware.display.panel_name); fprintf(f, " }, \"pins\": {");
+    for (size_t i = 0; i < p->board_hardware.display.pin_count; i++) {
+        const sim_profile_pin_t *pn = &p->board_hardware.display.pins[i];
+        fprintf(f, "%s", i ? ", " : " ");
+        json_escape(f, pn->key); fputs(": ", f);
+        if (!pn->value[0]) fputs("null", f);
+        else if (is_json_int(pn->value)) fputs(pn->value, f);
+        else json_escape(f, pn->value);
+    }
+    fprintf(f, "%s} },\n", p->board_hardware.display.pin_count ? " " : "");
     fprintf(f, "    \"touch\": { \"controller\": "); if(p->board_hardware.touch.controller[0]) json_escape(f,p->board_hardware.touch.controller); else fputs("null",f);
     fprintf(f, ", \"bus\": "); if(p->board_hardware.touch.bus[0]) json_escape(f,p->board_hardware.touch.bus); else fputs("null",f);
     fprintf(f, ", \"pins\": {");

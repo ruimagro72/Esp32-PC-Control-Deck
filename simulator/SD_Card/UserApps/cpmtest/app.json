@@ -1,0 +1,11 @@
+{
+  "name": "CP/M Smoke Test",
+  "packageName": "com.kryonos.cpmtest",
+  "version": "0.1.0",
+  "author": "ESP32 PC Control Deck",
+  "description": "Smoke test of CP/M: prompt, HELLO.COM, DIR and a .COM that hands a .JS file to JavaScript.",
+  "type": "Utility",
+  "category": "Diagnostics",
+  "api": 2,
+  "main": "main.js"
+}

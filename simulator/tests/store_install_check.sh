@@ -23,7 +23,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SIM="$ROOT/simulator"
 INSTANCE="${SIM_INSTANCE:-2}"
-# Ports of an emulator instance: one rule, same as sim_ports in start.sh.
+# Ports of an emulator instance: one rule, same as sim_ports in start.
 ports() { COSIM_PORT=$((5591 + 10 * INSTANCE)); UART_PORT=$((5555 + 10 * INSTANCE)); }
 SECS=840
 EVERY=60

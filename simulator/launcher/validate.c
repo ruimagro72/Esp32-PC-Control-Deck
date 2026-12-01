@@ -496,7 +496,7 @@ int validate_tools(const char *repo_root, unsigned flags, validate_report_t *rep
         add_tool_found(report, "host.lcd_touch_host", "lcd_touch_host", p);
     } else {
         add_tool_missing(report, "TOOL_MISSING_LCD_TOUCH_HOST", "host.lcd_touch_host", "lcd_touch_host",
-                         "Build host: ./start.sh emu build-host (SDL cosim UI)");
+                         "Build host: ./start emu build-host (SDL cosim UI)");
     }
 
     /* esptool: ~/.platformio/penv/bin/esptool or PATH */

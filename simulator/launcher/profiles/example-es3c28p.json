@@ -31,6 +31,7 @@
         "hw_rotation": 0
       },
       "orientation": 0,
+      "pins": { "cs": 10, "dc": 46, "sclk": 12, "mosi": 11, "miso": 13, "bl": 45, "rst": null },
       "panel": {
         "name": "ILI9341"
       }
@@ -48,22 +49,22 @@
     },
     "buses_pins": {},
     "cosim": {
-      "mode": "board_json",
-      "board_json": "simulator/emu/board-es3c28p.json",
+      "mode": "none",
+      "board_json": "",
       "tcp": null,
       "unix": null
     }
   },
   "firmware": {
-    "selection": "local_es3c28p_emu",
+    "selection": "custom",
     "format": "merged",
     "artifacts": {
-      "merged": "simulator/build/merged-emu.bin",
+      "merged": "firmware/firmware.bin",
       "boot": null,
       "part": null,
       "app": null,
       "elf": "firmware/.pio/build/es3c28p_emu/firmware.elf",
-      "use_elf": true,
+      "use_elf": false,
       "littlefs": null,
       "uf2": null
     },
@@ -84,10 +85,10 @@
       "image_path": null,
       "mount_path": null
     },
-    "sd_enabled": false,
+    "sd_enabled": true,
     "sd_image_path": "",
     "sd_card": {
-      "enabled": false,
+      "enabled": true,
       "image_path": null,
       "mount_path": null,
       "note": "esp-emu 1.1.0 mounts the card image with --sd"

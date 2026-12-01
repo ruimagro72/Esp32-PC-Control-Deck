@@ -33,7 +33,7 @@
     "sd_emulation": "supported-now (esp-emu 1.1.0 --sd, ESP32-S3 SDMMC; verified with a card image)",
     "notes": "simulator/SD_Card (~37MB) > spiffs 3.36MB; not directly mappable. esp-emu 1.1.0 mounts a card image with --sd; the es3c28p_emu build runs the same initSD() (not gated by ESP_EMU_SKIP_AUDIO)."
   },
-  "cosim_board_json_suggested": "simulator/emu/board-es3c28p.json",
+  "cosim_board_json_suggested": null,
   "firmware_presets": {
     "local": {
       "merged": "simulator/build/merged-emu.bin",
@@ -74,6 +74,6 @@
   "notes": [
     "Boot serial/headless supported for es3c28p_emu build (ESP_EMU_SKIP_AUDIO).",
     "Host SDL pins/resolution largely compiled in panel_config.h; runtime overrides partial.",
-    "SDMMC via esp-emu 1.1.0 --sd (card image from ./start.sh card image)."
+    "SDMMC via esp-emu 1.1.0 --sd (card image from ./start card image)."
   ]
 }

@@ -175,7 +175,7 @@ void launcher_config_defaults(launcher_config_t *cfg) {
 int launcher_config_sd_pre_args(const launcher_config_t *cfg, char *buf, size_t buflen) {
     if (!cfg || !buf || buflen < 2) return -1;
     buf[0] = '\0';
-    /* start.sh emu run adds --sd <default image> itself; a custom image replaces it (--no-sd + --sd after "--"). */
+    /* start emu run adds --sd <default image> itself; a custom image replaces it (--no-sd + --sd after "--"). */
     if (!cfg->sd_enabled || (cfg->sd_image_path[0] && strcmp(cfg->sd_image_path, LAUNCHER_SD_DEFAULT_IMAGE) != 0))
         snprintf(buf, buflen, " --no-sd");
     return 0;

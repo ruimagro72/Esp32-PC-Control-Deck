@@ -1,0 +1,11 @@
+{
+  "name": "CPU Smoke Test",
+  "packageName": "com.kryonos.cputest",
+  "version": "0.1.0",
+  "author": "ESP32 PC Control Deck",
+  "description": "Smoke test of the Cpu binding: Z80, i8080 and 6502 run a tiny program.",
+  "type": "Utility",
+  "category": "Diagnostics",
+  "api": 2,
+  "main": "main.js"
+}

@@ -5,7 +5,7 @@ How to run the simulator: `simulator/README.md`. The launcher README stays next 
 ## Design and reference
 
 - [SIMULATOR_CAPABILITIES_MATRIX.md](./SIMULATOR_CAPABILITIES_MATRIX.md): board by peripheral by capability status matrix.
-- [SIMULATOR_PROFILE_SPEC.md](./SIMULATOR_PROFILE_SPEC.md): simulator profile format and the start.sh workflow it drives.
+- [SIMULATOR_PROFILE_SPEC.md](./SIMULATOR_PROFILE_SPEC.md): simulator profile format and the start workflow it drives.
 - [SIMULATOR_UI_DESIGN.md](./SIMULATOR_UI_DESIGN.md): launcher UI design (factual, tied to the matrix).
 
 ## emu/ (esp-emu, the board and its firmware)

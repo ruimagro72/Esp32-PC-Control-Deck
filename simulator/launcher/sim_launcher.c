@@ -2,12 +2,18 @@
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <SDL2/SDL.h>
+#include <arpa/inet.h>
+#include <errno.h>
+#include <gdk/gdkkeysyms.h>
+#include <glib-unix.h>
 #include <limits.h>
+#include <netinet/in.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -15,6 +21,8 @@
 #include "board_catalog.h"
 #include "config.h"
 #include "console_log.h"
+#include "board_gen.h"
+#include "emu_opts.h"
 #include "firmware_mgr.h"
 #include "help_ui.h"
 #include "i18n.h"
@@ -97,6 +105,8 @@ typedef struct {
     GtkWidget *canvas;
     GtkTextBuffer *emu_log_buf;
     GtkTextBuffer *host_log_buf;
+    GtkWidget *emu_log_sc;        /* esp-emu log scrolled window (follow flag, see log_view_* helpers) */
+    GtkWidget *host_log_sc;       /* host/cosim log scrolled window */
     GtkTextBuffer *validation_buf;
     GtkTextBuffer *gpio_buf;
     GtkTextBuffer *debug_buf;
@@ -122,7 +132,9 @@ typedef struct {
     GtkWidget *lbl_comp_sd_pins;  /* Components page: same pins */
     GtkWidget *lbl_comp_audio;    /* Components page: audio codec (read-only) */
     GtkWidget *lbl_comp_display;  /* Components page: display controller/bus (read-only) */
-    GtkWidget *lbl_comp_touch;    /* Components page: touch (read-only) */
+    GtkWidget *lbl_comp_touch;    /* Components page: touch summary */
+    GtkWidget *entry_touch_pin[4]; /* Components page: touch sda/scl/int/rst (profile touch.pins) */
+    GtkWidget *entry_lcd_pin[7];   /* Components page: LCD cs/dc/sclk/mosi/miso/bl/rst (profile display.pins) */
     GtkWidget *entry_log_filter;
     GtkWidget *combo_log_level;
     GtkWidget *combo_log_origin;
@@ -145,7 +157,7 @@ typedef struct {
     GtkWidget *w_log_bar;         /* log filter row inside the dock */
     GtkWidget *w_statusbar;       /* bottom status bar (badges line) */
     GtkWidget *dock_pages_tools[6];   /* index 1 is unused (no tool page); indices are fixed, do not renumber */
-    GtkWidget *dock_pages_logs[3];
+    GtkWidget *dock_pages_logs[4];    /* esp-emu log, host/cosim log, Info, Console */
     GtkWidget *mi_start;
     GtkWidget *mi_stop;
     GtkWidget *mi_eject;
@@ -247,6 +259,50 @@ static void set_buf_text_keep_scroll(GtkTextBuffer *buf, GtkWidget *scroll, cons
     if (adj) gtk_adjustment_set_value(adj, pos);
 }
 
+/* Log views (esp-emu, host/cosim, Console) follow the newest line while they are scrolled to the bottom.
+ * The follow flag is stored on the scrolled window; it is cleared when the user scrolls up and set again
+ * when the user scrolls back to the bottom. The text view is kept under LOG_TV_KEY. */
+#define LOG_TV_KEY "log-tv"
+#define LOG_FOLLOW_KEY "log-follow"
+
+static GtkWidget *log_view_tv(GtkWidget *sc) { return sc ? g_object_get_data(G_OBJECT(sc), LOG_TV_KEY) : NULL; }
+static gboolean log_view_following(GtkWidget *sc) { return sc && GPOINTER_TO_INT(g_object_get_data(G_OBJECT(sc), LOG_FOLLOW_KEY)); }
+
+static gboolean log_view_at_bottom(GtkWidget *sc) {
+    GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(sc));
+    return gtk_adjustment_get_value(adj) + gtk_adjustment_get_page_size(adj) >= gtk_adjustment_get_upper(adj) - 4.0;
+}
+
+static void log_view_scroll_end(GtkWidget *sc) {
+    GtkWidget *tv = log_view_tv(sc);
+    if (!tv) return;
+    GtkTextIter end; gtk_text_buffer_get_end_iter(gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv)), &end);
+    gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(tv), &end, 0.0, FALSE, 0.0, 0.0);
+}
+
+static void log_view_set_follow(GtkWidget *sc, gboolean on) {
+    if (!sc) return;
+    g_object_set_data(G_OBJECT(sc), LOG_FOLLOW_KEY, GINT_TO_POINTER(on));
+    if (on) log_view_scroll_end(sc);
+}
+
+/* Replaces the text of a log view. Unchanged text is not rewritten. A following view moves to the end,
+ * any other view keeps its scroll position (rewriting the buffer alone would jump it to the top). */
+static void log_view_set_text(GtkWidget *sc, GtkTextBuffer *buf, const char *txt) {
+    if (!sc || !buf) return;
+    const char *want = txt ? txt : "";
+    GtkTextIter s, e; gtk_text_buffer_get_bounds(buf, &s, &e);
+    gchar *cur = gtk_text_buffer_get_text(buf, &s, &e, FALSE);
+    gboolean same = cur && strcmp(cur, want) == 0;
+    g_free(cur);
+    if (same) return;
+    GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(sc));
+    gdouble pos = gtk_adjustment_get_value(adj);
+    gboolean follow = log_view_following(sc);
+    gtk_text_buffer_set_text(buf, want, -1);
+    if (follow) log_view_scroll_end(sc); else gtk_adjustment_set_value(adj, pos);
+}
+
 static void set_dirty(App *app, gboolean dirty) {
     if (!app) return;
     app->dirty = dirty;
@@ -279,8 +335,8 @@ static void refresh_log_views_now(App *app) {
     /* include launcher/validation lines in emu tab for operator visibility */
     g_string_append(e.gs, l.gs->str);
     g_string_append(e.gs, v.gs->str);
-    set_buf_text(app->emu_log_buf, e.gs->str);
-    set_buf_text(app->host_log_buf, h.gs->str);
+    log_view_set_text(app->emu_log_sc, app->emu_log_buf, e.gs->str);
+    log_view_set_text(app->host_log_sc, app->host_log_buf, h.gs->str);
     g_string_free(e.gs, TRUE); g_string_free(h.gs, TRUE); g_string_free(l.gs, TRUE); g_string_free(v.gs, TRUE);
 }
 
@@ -721,7 +777,7 @@ static int append_emu_tail(App *app, char *out, size_t outsz, size_t *off, GStri
     audio_net_args_t args;
     if (audio_net_format_emu_args(&an, &args) < 0) return -1;
 
-    /* The SD card has one identity (cfg.sd_enabled / cfg.sd_image_path): start.sh adds the default --sd,
+    /* The SD card has one identity (cfg.sd_enabled / cfg.sd_image_path): start adds the default --sd,
      * build_emu_command adds --no-sd and/or one custom --sd. This tail emits no second --sd. */
 
     /* Always forward the cosim-tcp endpoint, then any enabled helper args. */
@@ -755,14 +811,31 @@ static int build_emu_command(App *app, char *out, size_t outsz, GString *notes) 
     if (!app || !out || !outsz) return -1;
     size_t off = 0;
     out[0] = '\0';
-    if (cmd_append(out, outsz, &off, "./start.sh emu run") != 0) return -1;
+    if (cmd_append(out, outsz, &off, "./start emu run") != 0) return -1;
+    /* chip and PSRAM come from the profile (esp-emu only models PSRAM on S3, P4, C5, S31; 0 or empty = none) */
+    {
+        const char *chip = app->profile.board_hardware.mcu.chip[0] ? app->profile.board_hardware.mcu.chip : "esp32s3";
+        const char *ps = app->profile.board_hardware.mcu.psram;
+        if (cmd_append(out, outsz, &off, " --chip %s --psram %s", chip, ps[0] ? ps : "0") != 0) return -1;
+    }
     if (cmd_append_quoted(out, outsz, &off, " --firmware ", app->cfg.merged_image_path) != 0) return -1;
     if (app->cfg.use_elf && app->cfg.elf_path[0]) {
         if (cmd_append_quoted(out, outsz, &off, " --elf ", app->cfg.elf_path) != 0) return -1;
     } else if (cmd_append(out, outsz, &off, " --no-elf") != 0) return -1;
-    if (app->cfg.cosim_board_path[0] &&
-        cmd_append_quoted(out, outsz, &off, " --board ", app->cfg.cosim_board_path) != 0) return -1;
-    /* start.sh adds its default --sd itself: an ejected card or a custom image needs --no-sd first */
+    /* board file: the one the user named, else the I2C devices (touch, codec) generated from the board and profile */
+    {
+        char gen_rel[LAUNCHER_MAX_PATH];
+        const char *board_file = app->cfg.cosim_board_path;
+        const sim_board_t *bd = sim_board_catalog_get(&app->boards, launcher_board_id(app->cfg.board));
+        if (!board_file[0] && bd) {
+            char gen_abs[PATH_MAX];
+            snprintf(gen_rel, sizeof(gen_rel), "simulator/logs/board-%s.json", launcher_board_id(app->cfg.board));
+            resolve_repo_path(app, gen_rel, gen_abs, sizeof(gen_abs));
+            if (board_gen_write(bd, app->profile.board_hardware.touch.controller, gen_abs) == 0) board_file = gen_rel;
+        }
+        if (board_file[0] && cmd_append_quoted(out, outsz, &off, " --board ", board_file) != 0) return -1;
+    }
+    /* start adds its default --sd itself: an ejected card or a custom image needs --no-sd first */
     char sd_pre[64];
     if (launcher_config_sd_pre_args(&app->cfg, sd_pre, sizeof(sd_pre)) == 0 && sd_pre[0] &&
         cmd_append(out, outsz, &off, "%s", sd_pre) != 0) return -1;
@@ -898,6 +971,35 @@ static void collect_battery(App *app) {
     pb->ma_backlight = b->ma_backlight; pb->ma_audio = b->ma_audio;
 }
 
+static const char *const TOUCH_PIN_KEY[4] = { "sda", "scl", "int", "rst" };
+
+/* Touch pin entries -> profile touch.pins (key order fixed; empty entry = null). */
+static void collect_touch_pins(App *app) {
+    if (!app->entry_touch_pin[0]) return;
+    sim_profile_touch_t *t = &app->profile.board_hardware.touch;
+    size_t n = 0;
+    for (int i = 0; i < 4; ++i) {
+        const char *v = gtk_entry_get_text(GTK_ENTRY(app->entry_touch_pin[i]));
+        snprintf(t->pins[n].key, sizeof t->pins[n].key, "%s", TOUCH_PIN_KEY[i]);
+        snprintf(t->pins[n].value, sizeof t->pins[n].value, "%s", v);
+        n++;
+    }
+    t->pin_count = n;
+}
+
+static const char *const LCD_PIN_KEY[7] = { "cs", "dc", "sclk", "mosi", "miso", "bl", "rst" };
+
+/* LCD pin entries -> profile display.pins (empty entry = null). */
+static void collect_lcd_pins(App *app) {
+    if (!app->entry_lcd_pin[0]) return;
+    sim_profile_display_t *d = &app->profile.board_hardware.display;
+    for (int i = 0; i < 7; ++i) {
+        snprintf(d->pins[i].key, sizeof d->pins[i].key, "%s", LCD_PIN_KEY[i]);
+        snprintf(d->pins[i].value, sizeof d->pins[i].value, "%s", gtk_entry_get_text(GTK_ENTRY(app->entry_lcd_pin[i])));
+    }
+    d->pin_count = 7;
+}
+
 static void apply_ui_to_cfg(App *app) {
     if (!app || app->ui_syncing) return;
     gint bi = gtk_combo_box_get_active(GTK_COMBO_BOX(app->combo_board));
@@ -976,6 +1078,8 @@ static void apply_ui_to_cfg(App *app) {
                                 parse_int_str(etext(app->entry_sd_cs), -1));
     }
     collect_battery(app);
+    collect_touch_pins(app);
+    collect_lcd_pins(app);
 
     app->cfg.audio =gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app->check_audio));
     app->cfg.audio_net.i2s_enabled = app->cfg.audio;
@@ -1160,7 +1264,7 @@ static void render_validation(App *app, bool run_apply) {
                                  false, extra.release_no_elf, false, VALIDATE_CHECK_RANGES|VALIDATE_CHECK_FILES|VALIDATE_CHECK_CAPS|VALIDATE_CHECK_CONFLICTS, &rep);
     const sim_board_t *b = sim_board_catalog_get(&app->boards, launcher_board_id(app->cfg.board));
     if (b) {
-        if (app->cfg.sd_enabled && !path_exists_repo(app, app->cfg.sd_image_path)) validate_report_add(&rep,"CAP_SD_IMAGE_MISSING",VALIDATE_SEV_WARN,"storage.sd",_("SD card image not found (esp-emu 1.1.0 supports --sd)"),_("Card > Build image from folder… or ./start.sh card image"));
+        if (app->cfg.sd_enabled && !path_exists_repo(app, app->cfg.sd_image_path)) validate_report_add(&rep,"CAP_SD_IMAGE_MISSING",VALIDATE_SEV_WARN,"storage.sd",_("SD card image not found (esp-emu 1.1.0 supports --sd)"),_("Card > Build image from folder… or ./start card image"));
         if (b->support.parallel_needs_runtime_host) validate_report_add(&rep,"CAP_PARALLEL_HOST",VALIDATE_SEV_WARN,"board_hardware.display",_("Parallel display needs runtime host/dedicated model (needs-runtime-host)"),_("Prefer serial/headless"));
         if (strcmp(b->support.display_live,"needs-runtime-host")==0 || strcmp(b->support.display_live,"conditional")==0)
             validate_report_add(&rep,"CAP_DISPLAY_RUNTIME",VALIDATE_SEV_WARN,"board_hardware.display",_("Live display depends on cosim/runtime host and compiled pins/resolution"),_("Check board JSON, transport and runtime limits"));
@@ -1258,6 +1362,8 @@ static void on_board_changed(GtkComboBox *cb, gpointer data) {
     (void)cb; App *app = (App*)data; if (!app || app->ui_syncing) return;
     gint bi = gtk_combo_box_get_active(GTK_COMBO_BOX(app->combo_board)); if (bi >= 0 && bi < LAUNCHER_BOARD_COUNT) app->cfg.board = (launcher_board_t)bi;
     launcher_config_resolve_paths(&app->cfg); apply_board_catalog_hints(app, false);
+    { const sim_board_t *pb = sim_board_catalog_get(&app->boards, launcher_board_id(app->cfg.board));
+      if (pb) { if (pb->psram_mb > 0) snprintf(app->profile.board_hardware.mcu.psram, sizeof(app->profile.board_hardware.mcu.psram), "%dM", pb->psram_mb); else snprintf(app->profile.board_hardware.mcu.psram, sizeof(app->profile.board_hardware.mcu.psram), "0"); } }
     eset(app->entry_merged, app->cfg.merged_image_path); eset(app->entry_elf, app->cfg.elf_path); eset(app->entry_cosim_board, app->cfg.cosim_board_path);
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app->check_use_elf), app->cfg.use_elf);
     on_cfg_changed(NULL, app);
@@ -1588,13 +1694,13 @@ static gboolean try_attach_host(gpointer data) {
 static gboolean do_start(App *app);
 static void on_card_output(const char *line, gpointer user_data);
 static void on_sd_sync_exit(SimProc *proc, gint wait_status, gpointer user_data);
-/* Start with an SD card folder: "./start.sh card sync DIR IMG" runs first (asynchronous, like the card menu).
+/* Start with an SD card folder: "./start card sync DIR IMG" runs first (asynchronous, like the card menu).
  * Start continues in on_sd_sync_exit() on success, and is aborted there on failure. */
 static gboolean start_sd_sync(App *app) {
     if (!app->build_proc) app->build_proc = sim_proc_new();
     if (sim_proc_is_running(app->build_proc)) { append_launcher_log(app, _("[card] another build/card process is still running")); return FALSE; }
     gchar *qd = g_shell_quote(app->cfg.sd_dir), *qi = g_shell_quote(app->cfg.sd_image_path);
-    gchar *cmd = g_strdup_printf("./start.sh card sync %s %s", qd, qi);
+    gchar *cmd = g_strdup_printf("./start card sync %s %s", qd, qi);
     g_free(qd); g_free(qi);
     append_launcher_log(app, _("Syncing SD card folder to image..."));
     append_launcher_log(app, cmd);
@@ -1823,7 +1929,18 @@ static void profile_export_to_path(App *app, const char *dest_path) {
     persist_active_profile_conf(app);
 }
 
-static void on_start(GtkButton *b, gpointer data){ (void)b; App*app=(App*)data; app->emu_start_us = g_get_monotonic_time(); do_start(app); refresh_telemetry(app); }
+/* Start clears the log views, so lines of an earlier run cannot be mistaken for this one, and writes a timestamped header.
+ * The launcher writes no run log file of its own; the Export button saves the views when asked. */
+static void log_run_header(App *app) {
+    GDateTime *now; gchar *ts;
+    if (!app->clog) return;
+    clog_clear(app->clog);
+    now = g_date_time_new_now_local();
+    ts = g_date_time_format(now, "%Y-%m-%d %H:%M:%S");
+    appendf_log(app, FALSE, "=== run started %s ===", ts);
+    g_free(ts); g_date_time_unref(now);
+}
+static void on_start(GtkButton *b, gpointer data){ (void)b; App*app=(App*)data; log_run_header(app); app->emu_start_us = g_get_monotonic_time(); do_start(app); refresh_telemetry(app); }
 static void on_stop(GtkButton *b, gpointer data){ (void)b; stop_all((App*)data); refresh_telemetry((App*)data); }
 static void on_restart(GtkButton *b, gpointer data){ (void)b; App *app=(App*)data; if (app->emu_proc && sim_proc_is_running(app->emu_proc)) { app->restart_pending=TRUE; append_emu_log(app,"[launcher] restart requested"); sim_proc_stop(app->emu_proc,0); stop_host(app);} else { app->emu_start_us = g_get_monotonic_time(); do_start(app);} update_status(app); }
 static void on_save(GtkButton *b, gpointer data){ (void)b; App *app=(App*)data; apply_ui_to_cfg(app); save_profile_and_conf(app); update_panels(app); render_validation(app,false); set_dirty(app,FALSE); append_launcher_log(app,"[launcher] config/profile saved"); update_status(app); }
@@ -1882,9 +1999,28 @@ static void on_log_export(GtkButton *b, gpointer data){
     if (clog_export_text(app->clog, abs, true)) append_launcher_log(app, _("[logs] exported (filtered)"));
     else append_launcher_log(app, _("[logs] failed to export"));
 }
+/* The Follow check in the log bar drives the esp-emu and host/cosim views (the Console has its own scroll state). */
 static void on_log_follow_toggled(GtkToggleButton *b, gpointer data){
     App *app=(App*)data; if(!app || !app->clog) return;
-    clog_set_follow(app->clog, gtk_toggle_button_get_active(b));
+    gboolean on = gtk_toggle_button_get_active(b);
+    clog_set_follow(app->clog, on);
+    log_view_set_follow(app->emu_log_sc, on);
+    log_view_set_follow(app->host_log_sc, on);
+}
+/* Scrolling a log view turns its follow flag on or off. The Follow check shows the esp-emu/host state.
+ * data is the scrolled window; its App is kept under "log-app" (see make_log_view). */
+static void on_log_scrolled(GtkAdjustment *adj, gpointer data) {
+    GtkWidget *sc = GTK_WIDGET(data);
+    (void)adj;
+    gboolean at_bottom = log_view_at_bottom(sc);
+    g_object_set_data(G_OBJECT(sc), LOG_FOLLOW_KEY, GINT_TO_POINTER(at_bottom));
+    App *app = g_object_get_data(G_OBJECT(sc), "log-app");
+    if (app && app->check_log_follow && (sc == app->emu_log_sc || sc == app->host_log_sc)
+        && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app->check_log_follow)) != at_bottom) {
+        g_signal_handlers_block_by_func(app->check_log_follow, G_CALLBACK(on_log_follow_toggled), app);
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app->check_log_follow), at_bottom);
+        g_signal_handlers_unblock_by_func(app->check_log_follow, G_CALLBACK(on_log_follow_toggled), app);
+    }
 }
 
 static void on_merge_wizard(GtkButton *b, gpointer data){
@@ -2176,10 +2312,10 @@ static void on_workflow_build(GtkButton *b, gpointer data) {
     (void)b; App *app=(App*)data; if(!app) return;
     if (!app->build_proc) app->build_proc = sim_proc_new();
     const char *cmd = etext(app->entry_build_cmd);
-    if (!cmd || !cmd[0]) cmd = "./start.sh emu build";
+    if (!cmd || !cmd[0]) cmd = "./start emu build";
     GError *err=NULL;
     append_launcher_log(app, _("[workflow] running build..."));
-    if (app->workflow_buf) set_buf_text(app->workflow_buf, _("Running: build via start.sh (conditional: toolchain present)"));
+    if (app->workflow_buf) set_buf_text(app->workflow_buf, _("Running: build via start (conditional: toolchain present)"));
     if (!sim_proc_start_shell(app->build_proc, cmd, app->repo_root, on_build_output, app, on_build_exit, app, &err)) {
         append_launcher_log(app, _("[workflow] failed to start build (tool missing?)"));
         if (err) { append_launcher_log(app, err->message); g_clear_error(&err); }
@@ -2239,14 +2375,14 @@ static void on_card_exit(SimProc *proc, gint wait_status, gpointer user_data) {
     update_panels(app); update_status(app);
 }
 static void on_card_output(const char *line, gpointer user_data) { append_launcher_log((App*)user_data, line); }
-/* Runs "./start.sh card ..." with the existing process helper; output goes to the launcher log. */
+/* Runs "./start card ..." with the existing process helper; output goes to the launcher log. */
 static void card_run(App *app, const char *args_fmt_cmd) {
     if (!app->build_proc) app->build_proc = sim_proc_new();
     if (sim_proc_is_running(app->build_proc)) { append_launcher_log(app, _("[card] another build/card process is still running")); return; }
     GError *err = NULL;
     append_launcher_log(app, args_fmt_cmd);
     if (!sim_proc_start_shell(app->build_proc, args_fmt_cmd, app->repo_root, on_card_output, app, on_card_exit, app, &err)) {
-        append_launcher_log(app, _("[card] failed to start start.sh card"));
+        append_launcher_log(app, _("[card] failed to start start card"));
         if (err) { append_launcher_log(app, err->message); g_clear_error(&err); }
     }
 }
@@ -2264,7 +2400,7 @@ static void on_card_build(GtkMenuItem *mi, gpointer data) {
     gint rr = gtk_dialog_run(GTK_DIALOG(m)); gtk_widget_destroy(m);
     if (rr == GTK_RESPONSE_YES) {
         gchar *qd = g_shell_quote(dir), *qi = g_shell_quote(app->cfg.sd_image_path);
-        gchar *cmd = g_strdup_printf("./start.sh card image --force %s %s", qd, qi);
+        gchar *cmd = g_strdup_printf("./start card image --force %s %s", qd, qi);
         card_run(app, cmd); g_free(cmd); g_free(qd); g_free(qi);
     }
     g_free(dir);
@@ -2274,7 +2410,7 @@ static void on_card_extract(GtkMenuItem *mi, gpointer data) {
     char *dir = choose_path_dialog(app, _("Destination folder for extracting the card"), GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "simulator/emu/storage/sd-extract");
     if (!dir) return;
     gchar *qd = g_shell_quote(dir), *qi = g_shell_quote(app->cfg.sd_image_path);
-    gchar *cmd = g_strdup_printf("./start.sh card extract --force %s %s", qi, qd);
+    gchar *cmd = g_strdup_printf("./start card extract --force %s %s", qi, qd);
     card_run(app, cmd); g_free(cmd); g_free(qd); g_free(qi); g_free(dir);
 }
 /* Opens an absolute directory in the desktop file manager. */
@@ -2376,7 +2512,7 @@ static void view_apply_dock(App *app) {
     gboolean bottom_on = gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(app->mi_view_bottom));
     gboolean logs_on = gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(app->mi_view_logs));
     for (int i = 0; i < 6; i++) if (app->dock_pages_tools[i]) gtk_widget_set_visible(app->dock_pages_tools[i], bottom_on);
-    for (int i = 0; i < 3; i++) if (app->dock_pages_logs[i]) gtk_widget_set_visible(app->dock_pages_logs[i], logs_on);
+    for (int i = 0; i < 4; i++) if (app->dock_pages_logs[i]) gtk_widget_set_visible(app->dock_pages_logs[i], logs_on);
     gtk_widget_set_visible(app->w_log_bar, logs_on);
     GtkNotebook *nb = GTK_NOTEBOOK(app->notebook_bottom);
     GtkWidget *cur = gtk_notebook_get_nth_page(nb, gtk_notebook_get_current_page(nb));
@@ -2480,7 +2616,226 @@ static GtkWidget *menu_check(GtkWidget *menu, const char *label, gboolean active
 static GtkWidget *labeled(const char *label, GtkWidget *w){ GtkWidget *box=gtk_box_new(GTK_ORIENTATION_VERTICAL,2); GtkWidget*l=gtk_label_new(label); gtk_widget_set_halign(l,GTK_ALIGN_START); gtk_box_pack_start(GTK_BOX(box),l,FALSE,FALSE,0); gtk_box_pack_start(GTK_BOX(box),w,FALSE,FALSE,0); return box; }
 static GtkWidget *with_browse(GtkWidget *entry,const char*btn_label,GCallback cb,gpointer data,const char*tip){ GtkWidget*box=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4); gtk_box_pack_start(GTK_BOX(box),entry,TRUE,TRUE,0); GtkWidget*btn=gtk_button_new_with_label(btn_label?btn_label:"Browse"); if(cb) g_signal_connect(btn,"clicked",cb,data); if(tip) gtk_widget_set_tooltip_text(btn,tip); gtk_box_pack_start(GTK_BOX(box),btn,FALSE,FALSE,0); return box; }
 static void add_tooltip(GtkWidget*w,const char*tip){ if(w&&tip) gtk_widget_set_tooltip_text(w,tip); }
-static GtkWidget *make_log_view(GtkTextBuffer **buf_out){ GtkWidget*sc=gtk_scrolled_window_new(NULL,NULL); gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc),GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC); GtkWidget*tv=gtk_text_view_new(); gtk_text_view_set_editable(GTK_TEXT_VIEW(tv),FALSE); gtk_text_view_set_monospace(GTK_TEXT_VIEW(tv),TRUE); *buf_out=gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv)); gtk_container_add(GTK_CONTAINER(sc),tv); return sc; }
+/* Read-only monospace log view: wraps long lines, no horizontal bar, always-visible vertical bar, follows the end by default. */
+static GtkWidget *make_log_view(App *app, GtkTextBuffer **buf_out) {
+    GtkWidget *sc = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(sc), FALSE);
+    GtkWidget *tv = gtk_text_view_new();
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(tv), FALSE);
+    gtk_text_view_set_monospace(GTK_TEXT_VIEW(tv), TRUE);
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_WORD_CHAR);
+    *buf_out = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
+    gtk_container_add(GTK_CONTAINER(sc), tv);
+    g_object_set_data(G_OBJECT(sc), LOG_TV_KEY, tv);
+    g_object_set_data(G_OBJECT(sc), "log-app", app);
+    g_object_set_data(G_OBJECT(sc), LOG_FOLLOW_KEY, GINT_TO_POINTER(TRUE));
+    g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(sc)), "value-changed", G_CALLBACK(on_log_scrolled), sc);
+    return sc;
+}
+
+/* ---- Console tab: UART0 over TCP at the uart port of the current instance (the port `emu console` uses).
+ * What was checked in esp-emu 1.1.0 --help: "--uart-tcp <HOST:PORT> Bridge UART0 to a TCP server"; RX comes
+ * from the socket and TX goes to it (so UART text is not on the esp-emu log). The help names one socket
+ * ("the socket") and QEMU's -serial tcp,server,nowait model is one client at a time. No option for several
+ * clients was found, and two clients were not tested. This tab keeps one socket and never assumes exclusivity:
+ * a refused or closed connection only sets the status, and the 1 s timer retries while the emulator runs. */
+#define CONSOLE_MAX_LINES 2000
+#define CONSOLE_HISTORY_MAX 100
+#define CONSOLE_TICK_MS 1000
+
+typedef struct ConsoleTab ConsoleTab;
+struct ConsoleTab {
+    App *app;
+    int fd;                 /* socket to the UART port, -1 when none */
+    gboolean connected;     /* TRUE after the TCP handshake */
+    int port;               /* UART port of the current or last connection */
+    guint io_id;            /* g_unix_fd_add source on fd, 0 when none */
+    guint tick_id;          /* 1 s timer: connects while the emulator runs */
+    GtkWidget *status;
+    GtkWidget *btn_connect;
+    GtkWidget *entry;
+    GtkWidget *sc;          /* scrolled read-only view (follow flag as the log views) */
+    GtkTextBuffer *buf;
+    GPtrArray *history;     /* sent lines, oldest first */
+    guint hist_pos;         /* Up/Down position; history->len means not browsing */
+};
+
+static void console_status(ConsoleTab *c, const char *text) {
+    gtk_label_set_text(GTK_LABEL(c->status), text);
+    gtk_widget_set_sensitive(c->btn_connect, !c->connected);
+}
+
+/* Trims the view to the newest CONSOLE_MAX_LINES lines. */
+static void console_trim(ConsoleTab *c) {
+    gint lines = gtk_text_buffer_get_line_count(c->buf);
+    if (lines <= CONSOLE_MAX_LINES) return;
+    GtkTextIter a, b;
+    gtk_text_buffer_get_start_iter(c->buf, &a);
+    gtk_text_buffer_get_iter_at_line(c->buf, &b, lines - CONSOLE_MAX_LINES);
+    gtk_text_buffer_delete(c->buf, &a, &b);
+}
+
+/* Appends bytes to the view. Only printable ASCII, \n and \t are kept (other bytes become '.', \r is dropped),
+ * so the buffer is always valid UTF-8. A following view moves to the new end. */
+static void console_append(ConsoleTab *c, const char *data, size_t len) {
+    GString *s = g_string_sized_new(len + 1);
+    for (size_t i = 0; i < len; i++) {
+        unsigned char ch = (unsigned char)data[i];
+        if (ch == '\r') continue;
+        if (ch == '\n' || ch == '\t' || (ch >= 0x20 && ch < 0x7f)) g_string_append_c(s, (char)ch);
+        else g_string_append_c(s, '.');
+    }
+    GtkTextIter end; gtk_text_buffer_get_end_iter(c->buf, &end);
+    gboolean follow = log_view_following(c->sc);
+    gtk_text_buffer_insert(c->buf, &end, s->str, (gint)s->len);
+    console_trim(c);
+    if (follow) log_view_scroll_end(c->sc);
+    g_string_free(s, TRUE);
+}
+
+static void console_say(ConsoleTab *c, const char *msg) { console_append(c, msg, strlen(msg)); }
+
+/* Closes the socket. Callbacks clear io_id first, because their source is removed by their own return value. */
+static void console_close(ConsoleTab *c, const char *why) {
+    if (c->io_id) { g_source_remove(c->io_id); c->io_id = 0; }
+    if (c->fd >= 0) { close(c->fd); c->fd = -1; }
+    c->connected = FALSE;
+    console_status(c, why);
+}
+
+static gboolean console_on_data(gint fd, GIOCondition cond, gpointer data) {
+    ConsoleTab *c = data; char buf[512];
+    (void)cond;
+    ssize_t n = read(fd, buf, sizeof(buf));
+    if (n > 0) { console_append(c, buf, (size_t)n); return G_SOURCE_CONTINUE; }
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return G_SOURCE_CONTINUE;
+    c->io_id = 0;
+    console_close(c, n == 0 ? _("disconnected: the emulator closed the UART port") : _("disconnected: read error"));
+    return G_SOURCE_REMOVE;
+}
+
+static void console_mark_connected(ConsoleTab *c) {
+    char text[96];
+    c->connected = TRUE;
+    c->io_id = g_unix_fd_add(c->fd, G_IO_IN | G_IO_HUP | G_IO_ERR, console_on_data, c);
+    snprintf(text, sizeof(text), _("connected: 127.0.0.1:%d"), c->port);
+    console_status(c, text);
+}
+
+/* Runs when the non-blocking connect finishes: SO_ERROR tells whether the emulator accepted the socket. */
+static gboolean console_on_connect(gint fd, GIOCondition cond, gpointer data) {
+    ConsoleTab *c = data; int err = 0; socklen_t len = sizeof(err);
+    (void)cond;
+    c->io_id = 0;
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0 || err != 0) {
+        console_close(c, _("disconnected: the UART port is not accepting connections"));
+        return G_SOURCE_REMOVE;
+    }
+    console_mark_connected(c);
+    return G_SOURCE_REMOVE;
+}
+
+/* Starts a non-blocking connect to 127.0.0.1:<uart port> of the current instance. No-op while a socket exists. */
+static void console_connect(ConsoleTab *c) {
+    sim_ports_t ports; struct sockaddr_in sa;
+    if (c->fd >= 0) return;
+    if (!c->app->emu_proc || !sim_proc_is_running(c->app->emu_proc)) { console_status(c, _("disconnected: the emulator is not running")); return; }
+    app_ports(c->app, &ports);
+    c->port = ports.uart;
+    c->fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (c->fd < 0) { console_status(c, _("disconnected: socket error")); return; }
+    memset(&sa, 0, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons((uint16_t)ports.uart);
+    inet_pton(AF_INET, "127.0.0.1", &sa.sin_addr);
+    if (connect(c->fd, (struct sockaddr *)&sa, sizeof(sa)) == 0) { console_mark_connected(c); return; }
+    if (errno == EINPROGRESS) {
+        c->io_id = g_unix_fd_add(c->fd, G_IO_OUT | G_IO_ERR | G_IO_HUP, console_on_connect, c);
+        console_status(c, _("connecting..."));
+        return;
+    }
+    console_close(c, _("disconnected: the UART port refused the connection"));
+}
+
+/* Sends a line plus CRLF (the UART line ending). MSG_NOSIGNAL keeps a closed socket from raising SIGPIPE.
+ * Returns FALSE when nothing was sent (not connected or the socket is busy). No local echo: the firmware shows what it does. */
+static gboolean console_send(ConsoleTab *c, const char *line) {
+    gchar *msg; size_t len; ssize_t n;
+    if (!c->connected) { console_say(c, _("[console] not connected: press Connect\n")); return FALSE; }
+    msg = g_strconcat(line, "\r\n", NULL);
+    len = strlen(msg);
+    n = send(c->fd, msg, len, MSG_NOSIGNAL);
+    if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) { g_free(msg); console_close(c, _("disconnected: send failed")); return FALSE; }
+    if (n != (ssize_t)len) console_say(c, _("[console] line not sent (socket busy)\n"));
+    g_free(msg);
+    return n == (ssize_t)len;
+}
+
+/* Keeps the last CONSOLE_HISTORY_MAX sent lines; a line equal to the previous one is not repeated. */
+static void console_history_add(ConsoleTab *c, const char *line) {
+    if (line[0] != '\0' && (c->history->len == 0 || strcmp(g_ptr_array_index(c->history, c->history->len - 1), line) != 0))
+        g_ptr_array_add(c->history, g_strdup(line));
+    while (c->history->len > CONSOLE_HISTORY_MAX) g_ptr_array_remove_index(c->history, 0);
+    c->hist_pos = c->history->len;
+}
+
+static void console_on_activate(GtkEntry *e, gpointer data) {
+    ConsoleTab *c = data;
+    const char *text = gtk_entry_get_text(e);
+    if (!console_send(c, text)) return;
+    console_history_add(c, text);
+    gtk_entry_set_text(e, "");
+}
+
+/* Up/Down step through the sent lines; past the newest line the entry is empty again. */
+static gboolean console_on_key(GtkWidget *entry, GdkEvent *ev, gpointer data) {
+    ConsoleTab *c = data;
+    guint key = ev->key.keyval, n = c->history->len;
+    if (key != GDK_KEY_Up && key != GDK_KEY_Down) return FALSE;
+    if (key == GDK_KEY_Up && c->hist_pos > 0) c->hist_pos--;
+    else if (key == GDK_KEY_Down && c->hist_pos < n) c->hist_pos++;
+    else return TRUE;
+    gtk_entry_set_text(GTK_ENTRY(entry), c->hist_pos < n ? g_ptr_array_index(c->history, c->hist_pos) : "");
+    gtk_editable_set_position(GTK_EDITABLE(entry), -1);
+    return TRUE;
+}
+
+static void console_on_connect_clicked(GtkButton *b, gpointer data) { (void)b; console_connect(data); }
+
+/* 1 s timer: while disconnected and the emulator runs, connects (this also reconnects after an emulator restart). */
+static gboolean console_tick(gpointer data) {
+    ConsoleTab *c = data;
+    if (c->fd < 0) console_connect(c);
+    return G_SOURCE_CONTINUE;
+}
+
+/* Builds the Console page: a status row with Connect, the read-only view and the entry line. */
+static GtkWidget *build_console_page(App *app) {
+    ConsoleTab *c = g_new0(ConsoleTab, 1);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    c->app = app; c->fd = -1; c->history = g_ptr_array_new_with_free_func(g_free);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 6);
+    c->status = gtk_label_new(_("disconnected")); gtk_label_set_xalign(GTK_LABEL(c->status), 0.0);
+    c->btn_connect = gtk_button_new_with_label(_("Connect"));
+    c->sc = make_log_view(app, &c->buf);
+    c->entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(c->entry), _("type a line, Enter sends it (Up/Down: sent lines)"));
+    gtk_box_pack_start(GTK_BOX(row), c->status, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(row), c->btn_connect, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), row, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), c->sc, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(box), c->entry, FALSE, FALSE, 0);
+    g_signal_connect(c->btn_connect, "clicked", G_CALLBACK(console_on_connect_clicked), c);
+    g_signal_connect(c->entry, "activate", G_CALLBACK(console_on_activate), c);
+    g_signal_connect(c->entry, "key-press-event", G_CALLBACK(console_on_key), c);
+    gtk_widget_set_tooltip_text(c->sc, _("UART output of the running instance (read-only)"));
+    console_status(c, _("disconnected"));
+    c->tick_id = g_timeout_add(CONSOLE_TICK_MS, console_tick, c);
+    console_tick(c);
+    return box;
+}
 
 /* Drawer pages must be able to shrink below their natural width (dragging the divider): scroll instead of forcing the minimum. */
 static GtkWidget *scroll_wrap(GtkWidget *w) {
@@ -2595,6 +2950,22 @@ static void sync_ui_from_state(App *app){
         eset(app->entry_sd_slot, num);
         snprintf(num, sizeof(num), "%d", app->cfg.storage.sd.cs_pin);
         eset(app->entry_sd_cs, num);
+    }
+    if (app->entry_lcd_pin[0]) {
+        const sim_profile_display_t *dp = &app->profile.board_hardware.display;
+        for (int i = 0; i < 7; ++i) {
+            const char *val = "";
+            for (size_t j = 0; j < dp->pin_count; ++j) if (!strcmp(dp->pins[j].key, LCD_PIN_KEY[i])) val = dp->pins[j].value;
+            eset(app->entry_lcd_pin[i], val);
+        }
+    }
+    if (app->entry_touch_pin[0]) {
+        const sim_profile_touch_t *tp = &app->profile.board_hardware.touch;
+        for (int i = 0; i < 4; ++i) {
+            const char *val = "";
+            for (size_t j = 0; j < tp->pin_count; ++j) if (!strcmp(tp->pins[j].key, TOUCH_PIN_KEY[i])) val = tp->pins[j].value;
+            eset(app->entry_touch_pin[i], val);
+        }
     }
     if (app->spin_bat_capacity) {
         const launcher_battery_t *bt = &app->cfg.battery;
@@ -2880,13 +3251,31 @@ static GtkWidget *build_components_page(App *app) {
     gtk_box_pack_start(GTK_BOX(in), labeled(_("HW rot"), app->spin_rot), FALSE, FALSE, 0);
     app->lbl_comp_display = ro_label("");
     gtk_box_pack_start(GTK_BOX(in), app->lbl_comp_display, FALSE, FALSE, 0);
+    {
+        static const char *const lab[7] = { N_("CS -> ESP GPIO"), N_("DC -> ESP GPIO"), N_("SCLK -> ESP GPIO"), N_("MOSI/D0 -> ESP GPIO"), N_("MISO -> ESP GPIO"), N_("Backlight -> ESP GPIO"), N_("RST -> ESP GPIO") };
+        for (int i = 0; i < 7; ++i) {
+            app->entry_lcd_pin[i] = gtk_entry_new();
+            gtk_entry_set_width_chars(GTK_ENTRY(app->entry_lcd_pin[i]), 6);
+            g_signal_connect(app->entry_lcd_pin[i], "changed", G_CALLBACK(on_cfg_changed), app);
+            gtk_box_pack_start(GTK_BOX(in), labeled(_(lab[i]), app->entry_lcd_pin[i]), FALSE, FALSE, 0);
+        }
+    }
     gtk_box_pack_start(GTK_BOX(page), f_lcd, FALSE, FALSE, 0);
 
     /* ---- Touch: read-only (from the profile and the board catalog) ---- */
     GtkWidget *f_touch = page_frame(_("Touch"), &in);
     app->lbl_comp_touch = ro_label("");
     gtk_box_pack_start(GTK_BOX(in), app->lbl_comp_touch, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(in), wrap_label(_("Read-only. Touch is edited in the profile JSON (board_hardware.touch).")), FALSE, FALSE, 0);
+    {
+        static const char *const lab[4] = { N_("SDA -> ESP GPIO"), N_("SCL -> ESP GPIO"), N_("INT -> ESP GPIO"), N_("RST -> ESP GPIO") };
+        for (int i = 0; i < 4; ++i) {
+            app->entry_touch_pin[i] = gtk_entry_new();
+            gtk_entry_set_width_chars(GTK_ENTRY(app->entry_touch_pin[i]), 6);
+            g_signal_connect(app->entry_touch_pin[i], "changed", G_CALLBACK(on_cfg_changed), app);
+            gtk_box_pack_start(GTK_BOX(in), labeled(_(lab[i]), app->entry_touch_pin[i]), FALSE, FALSE, 0);
+        }
+    }
+    gtk_box_pack_start(GTK_BOX(in), wrap_label(_("Pins are saved in the profile (board_hardware.touch.pins). Empty = not connected.")), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(page), f_touch, FALSE, FALSE, 0);
 
     /* ---- SD card: pointer to the Storage page ---- */
@@ -2950,6 +3339,8 @@ int main(int argc, char **argv){
     i18n_read_saved_setting(LAUNCHER_CONF_PATH, ui_lang, sizeof(ui_lang));
     i18n_init(ui_lang);
     for(int i=1;i<argc;i++) if(!strcmp(argv[i],"--help")||!strcmp(argv[i],"-h")){ print_usage(); return 0; }
+    /* The iBus input method swallows key presses inside a nested X server (Xephyr): text fields stay empty. Use GTK built-in input method unless the user chose another. */
+    g_setenv("GTK_IM_MODULE", "gtk-im-context-simple", FALSE);
     gdk_set_allowed_backends("x11,*"); gtk_init(&argc,&argv);
     App app = {0}; app.host_rot_seen = -1; app.emu_proc = sim_proc_new(); app.bridge_proc = sim_proc_new(); app.build_proc = sim_proc_new();
     app.clog = clog_new(4000);
@@ -3214,6 +3605,11 @@ int main(int argc, char **argv){
     /* Rail pages 3 and 4: Storage and Components (L1 owns the rail and the Profile/Runtime pages). */
     gtk_notebook_append_page(GTK_NOTEBOOK(cfg_nb), scroll_wrap_fit(build_storage_page(&app)), gtk_label_new(_("Storage")));
     gtk_notebook_append_page(GTK_NOTEBOOK(cfg_nb), scroll_wrap_fit(build_components_page(&app)), gtk_label_new(_("Components")));
+    {
+        char ep_abs[LAUNCHER_MAX_PATH];
+        resolve_repo_path(&app, app.profile.emu_runtime.esp_emu_path[0] ? app.profile.emu_runtime.esp_emu_path : EMU_DEFAULT_PATH, ep_abs, sizeof(ep_abs));
+        gtk_notebook_append_page(GTK_NOTEBOOK(cfg_nb), emu_opts_build(app.entry_extra, ep_abs), gtk_label_new(_("esp-emu options")));
+    }
 
     /* One notebook merges the 6 tool tabs and the 3 log tabs (packed into the bottom dock further below). */
     GtkWidget *left_bottom = gtk_notebook_new(); gtk_notebook_set_scrollable(GTK_NOTEBOOK(left_bottom), TRUE);
@@ -3252,7 +3648,7 @@ int main(int argc, char **argv){
     gtk_notebook_append_page(GTK_NOTEBOOK(left_bottom), gpio_sc, gtk_label_new(_("GPIO/Pins (state)"))); app.dock_pages_tools[4] = gpio_sc; app.gpio_page = gpio_sc;
     GtkWidget *wf_box = gtk_box_new(GTK_ORIENTATION_VERTICAL,4); gtk_container_set_border_width(GTK_CONTAINER(wf_box),6);
     GtkWidget *wf_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
-    app.entry_build_cmd = gtk_entry_new(); gtk_entry_set_text(GTK_ENTRY(app.entry_build_cmd), "./start.sh emu build && ./start.sh emu merge");
+    app.entry_build_cmd = gtk_entry_new(); gtk_entry_set_text(GTK_ENTRY(app.entry_build_cmd), "./start emu build && ./start emu merge");
     app.entry_workflow_file = gtk_entry_new(); gtk_entry_set_placeholder_text(GTK_ENTRY(app.entry_workflow_file), _("file to open/edit (optional)"));
     GtkWidget *btn_wf_open = gtk_button_new_with_label(_("Open"));
     GtkWidget *btn_wf_save = gtk_button_new_with_label(_("Save"));
@@ -3278,7 +3674,7 @@ int main(int argc, char **argv){
     g_signal_connect(btn_wf_save, "clicked", G_CALLBACK(on_workflow_save_file), &app);
     gtk_widget_set_tooltip_text(btn_wf_open, _("Open a file in the workflow editor"));
     gtk_widget_set_tooltip_text(btn_wf_save, _("Save the workflow file. This does not save the profile"));
-    gtk_widget_set_tooltip_text(app.entry_build_cmd, _("Command run by Simulator > Build emulator (start.sh)"));
+    gtk_widget_set_tooltip_text(app.entry_build_cmd, _("Command run by Simulator > Build emulator (start)"));
 
     GtkWidget *right = gtk_paned_new(GTK_ORIENTATION_VERTICAL); gtk_paned_set_wide_handle(GTK_PANED(right), TRUE); gtk_paned_pack2(GTK_PANED(paned), right, TRUE, TRUE);
     app.paned_right = right;
@@ -3362,7 +3758,8 @@ int main(int argc, char **argv){
     gtk_box_pack_start(GTK_BOX(log_bar), btn_log_export, FALSE,FALSE,0);
     gtk_box_pack_start(GTK_BOX(log_panel), log_bar, FALSE,FALSE,0);
     gtk_box_pack_start(GTK_BOX(log_panel), left_bottom, TRUE, TRUE, 0);
-    GtkWidget *emu_log = make_log_view(&app.emu_log_buf); GtkWidget *host_log = make_log_view(&app.host_log_buf);
+    GtkWidget *emu_log = make_log_view(&app, &app.emu_log_buf); GtkWidget *host_log = make_log_view(&app, &app.host_log_buf);
+    app.emu_log_sc = emu_log; app.host_log_sc = host_log;
     gtk_notebook_append_page(GTK_NOTEBOOK(left_bottom), emu_log, gtk_label_new(_("esp-emu log"))); app.dock_pages_logs[0] = emu_log;
     gtk_notebook_append_page(GTK_NOTEBOOK(left_bottom), host_log, gtk_label_new(_("host/cosim log"))); app.dock_pages_logs[1] = host_log;
     /* Info tab: the status text that used to sit above the canvas/config (canvas, profile/paths) plus the old note */
@@ -3374,6 +3771,8 @@ int main(int argc, char **argv){
     gtk_label_set_ellipsize(GTK_LABEL(app.canvas_label), PANGO_ELLIPSIZE_END);
     gtk_box_pack_start(GTK_BOX(info_box), info_note, FALSE,FALSE,0);
     gtk_notebook_append_page(GTK_NOTEBOOK(left_bottom), info_box, gtk_label_new(_("Info"))); app.dock_pages_logs[2] = info_box;
+    GtkWidget *console_page = build_console_page(&app);
+    gtk_notebook_append_page(GTK_NOTEBOOK(left_bottom), console_page, gtk_label_new(_("Console"))); app.dock_pages_logs[3] = console_page;
     g_signal_connect(app.entry_log_filter, "changed", G_CALLBACK(on_log_filter_changed), &app);
     g_signal_connect(app.combo_log_level, "changed", G_CALLBACK(on_log_filter_changed), &app);
     g_signal_connect(app.combo_log_origin, "changed", G_CALLBACK(on_log_filter_changed), &app);
@@ -3417,9 +3816,9 @@ int main(int argc, char **argv){
     gtk_widget_add_accelerator(mi_restart, "activate", accel, GDK_KEY_r, GDK_CONTROL_MASK | GDK_SHIFT_MASK, GTK_ACCEL_VISIBLE);
     gtk_menu_shell_append(GTK_MENU_SHELL(m_sim), gtk_separator_menu_item_new());
     menu_add(m_sim, _("Validate"), G_CALLBACK(on_validate), &app, _("Run validation again and show the results in the Validation tab"));
-    menu_add(m_sim, _("Merge firmware image…"), G_CALLBACK(on_merge_wizard), &app, _("Joins bootloader, partition table, app and an optional LittleFS image into one flash image (merged .bin) that esp-emu boots. Needed only after you build new firmware; the KryonOS v3 presets already ship a merged.bin. Same as ./start.sh emu merge."));
+    menu_add(m_sim, _("Merge firmware image…"), G_CALLBACK(on_merge_wizard), &app, _("Joins bootloader, partition table, app and an optional LittleFS image into one flash image (merged .bin) that esp-emu boots. Needed only after you build new firmware; the KryonOS v3 presets already ship a merged.bin. Same as ./start emu merge."));
     menu_add(m_sim, _("Copy command"), G_CALLBACK(on_copy_command), &app, _("Copy the effective esp-emu command line to the clipboard"));
-    menu_add(m_sim, _("Build emulator (start.sh)"), G_CALLBACK(on_workflow_build), &app, _("Run the build command set in Code/Build > Build cmd"));
+    menu_add(m_sim, _("Build emulator (start)"), G_CALLBACK(on_workflow_build), &app, _("Run the build command set in Code/Build > Build cmd"));
     GtkWidget *m_card = menu_top(menubar, _("_Card"));
     menu_add(m_card, _("Replace image… (restarts the emulator)"), G_CALLBACK(on_card_replace), &app,
              _("esp-emu 1.1.0 cannot swap the card while running: if the emulator is running, it is restarted in a controlled way."));
@@ -3427,8 +3826,8 @@ int main(int argc, char **argv){
              _("Starts without the card (--no-sd). esp-emu 1.1.0 does not remove the card while running: controlled restart."));
     gtk_menu_shell_append(GTK_MENU_SHELL(m_card), gtk_separator_menu_item_new());
     menu_add(m_card, _("Build image from folder…"), G_CALLBACK(on_card_build), &app,
-             _("./start.sh card image --force <folder> <image>: REPLACES the image (what the firmware wrote to the card is lost)."));
-    menu_add(m_card, _("Extract image to folder…"), G_CALLBACK(on_card_extract), &app, "./start.sh card extract --force <image> <folder>");
+             _("./start card image --force <folder> <image>: REPLACES the image (what the firmware wrote to the card is lost)."));
+    menu_add(m_card, _("Extract image to folder…"), G_CALLBACK(on_card_extract), &app, "./start card extract --force <image> <folder>");
     menu_add(m_card, _("Open card folder"), G_CALLBACK(on_card_open_folder), &app, _("Open the card folder (set on the Storage page; simulator/SD_Card when none is set)"));
     GtkWidget *m_view = menu_top(menubar, _("_View"));
     app.mi_view_cfg = menu_check(m_view, _("Configuration panel"), app.cfg.ui_view_cfg, G_CALLBACK(on_view_cfg_toggled), &app);

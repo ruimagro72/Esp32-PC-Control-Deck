@@ -1,0 +1,11 @@
+{
+  "name": "Sound Chip Test",
+  "packageName": "com.kryonos.soundtest",
+  "version": "0.1.0",
+  "author": "ESP32 PC Control Deck",
+  "description": "Smoke test of the Ay (AY-3-8910) and Sid (6581/8580) bindings: renders samples, no audio output.",
+  "type": "Utility",
+  "category": "Diagnostics",
+  "api": 2,
+  "main": "main.js"
+}

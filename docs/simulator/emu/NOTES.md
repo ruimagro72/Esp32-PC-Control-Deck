@@ -1,6 +1,6 @@
 # ESP-Emu (espressif/esp-emulator) validation - ES3C28P
 
-> **Historical lab notes (16 Nov 2026), superseded.** They describe esp-emu 0.51.0 and pre-1.1.0 and paths that no longer exist (`simulator/esp-emu/`, `simulator/emu/merged-emu.bin`). Current facts: reference binary esp-emu 1.1.0; SD works through `--sd` (`start.sh card image`); LCD and touch come from the cosim client. See `HARDWARE-SUPPORT.md` and `../../../simulator/README.md`.
+> **Historical lab notes (16 Nov 2026), superseded.** They describe esp-emu 0.51.0 and pre-1.1.0 and paths that no longer exist (`simulator/esp-emu/`, `simulator/emu/merged-emu.bin`). Current facts: reference binary esp-emu 1.1.0; SD works through `--sd` (`start card image`); LCD and touch come from the cosim client. See `HARDWARE-SUPPORT.md` and `../../../simulator/README.md`.
 
 ## Artifacts
 - `script.sh`: merge/run/bootlog helper (work in this folder).

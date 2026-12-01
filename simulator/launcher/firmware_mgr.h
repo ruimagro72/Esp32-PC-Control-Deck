@@ -368,7 +368,7 @@ typedef struct {
 int fw_probe_artifacts(const char *path, fw_artifact_probe_t *out);
 
 /* SD capability on the current emulator line (esp-emu 1.1.0, ESP32-S3 SDMMC host):
- * supported-now through --sd with a FAT card image (./start.sh card image). */
+ * supported-now through --sd with a FAT card image (./start card image). */
 fw_capability_t fw_sd_capability(void);
 const char *fw_sd_capability_note(void);
 

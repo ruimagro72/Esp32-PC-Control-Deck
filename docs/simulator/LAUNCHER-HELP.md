@@ -1,6 +1,6 @@
 # Launcher help
 
-The GTK launcher is the desk tool of the simulator. Source: `simulator/launcher/` (`sim_launcher.c`). Build: `./start.sh launcher build` (or `./start.sh emu build-launcher`). Run: `./start.sh launcher` (or `./start.sh emu launcher`).
+The GTK launcher is the desk tool of the simulator. Source: `simulator/launcher/` (`sim_launcher.c`). Build: `./start launcher build` (or `./start emu build-launcher`). Run: `./start launcher` (or `./start emu launcher`).
 
 Short reference for each field: [LAUNCHER-TOOLTIPS.md](./LAUNCHER-TOOLTIPS.md). Launcher code notes: [simulator/launcher/README.md](../../simulator/launcher/README.md).
 
@@ -15,7 +15,7 @@ The launcher edits a **profile** (the emulated board: chip, display, firmware, c
 - **Nav rail** (left, 4 items). Each item opens the drawer on one page:
   - Profile: firmware. Drawer title "PROFILE / FIRMWARE".
   - Runtime: runtime, audio, network, LittleFS, SD. Drawer title "RUNTIME / AUDIO / NETWORK".
-  - Merge / Run: run mode notes. The merge wizard is not built yet; use `./start.sh emu merge`.
+  - Merge / Run: run mode notes. The merge wizard is not built yet; use `./start emu merge`.
   - Storage: parts list (WASM). Drawer title "STORAGE / PARTS". LittleFS and SD fields are on the Runtime page, not here.
 - **Drawer**: the fields of the selected page. Close it with its close button or View > Configuration panel.
 - **Canvas** (centre): the emulated LCD, drawn by the embedded SDL host. While the emulator is stopped, the canvas shows a **summary card** with the effective configuration of the active profile (12 rows: Board, Chip, Display, Firmware, ELF, Cosim board, SD card, Network/Wi-Fi/BLE, Audio, Console/UART, esp-emu, Command).
@@ -36,8 +36,8 @@ The window title ends with " *" when the profile has unsaved changes. View menu 
 - **Card menu**:
   - Replace image... (restarts the emulator): choose a `.img` file. If the emulator runs, it restarts to apply the card.
   - Eject (restarts the emulator): turns the SD card off. The next start uses `--no-sd`. There is no confirmation dialog.
-  - Build image from folder...: runs `./start.sh card image --force <folder> <image>`. It replaces the image, so what the firmware wrote to the card is lost. It asks Yes/No first. It refuses to run while the emulator is running: stop the emulator first.
-  - Extract image to folder...: runs `./start.sh card extract --force <image> <folder>`.
+  - Build image from folder...: runs `./start card image --force <folder> <image>`. It replaces the image, so what the firmware wrote to the card is lost. It asks Yes/No first. It refuses to run while the emulator is running: stop the emulator first.
+  - Extract image to folder...: runs `./start card extract --force <image> <folder>`.
   - Open card folder: opens `simulator/SD_Card`.
 
 The card is an SD image file. esp-emu 1.1.0 supports it with `--sd` (default image `simulator/emu/storage/sd.img`). Limit: the card cannot be swapped while the emulator runs, so the launcher restarts the emulator to apply a change.
@@ -72,9 +72,9 @@ The `test-*` profiles use test values only.
 ### Start from the command line
 
 ```
-./start.sh emu run --profile test-wifi-open
-./start.sh emu ui --profile test-ble-hci
-./start.sh emu shot --profile test-no-card --secs 20 --out shot.png
+./start emu run --profile test-wifi-open
+./start emu ui --profile test-ble-hci
+./start emu shot --profile test-no-card --secs 20 --out shot.png
 ```
 
 - `--profile NAME` reads `simulator/launcher/profiles/NAME.json`. A value with `/` or `.json` is a path.
@@ -86,11 +86,11 @@ The `test-*` profiles use test values only.
 ### Wi-Fi passphrase
 
 - A profile never contains the Wi-Fi passphrase. `launcher.conf` never stores it either: an old `wifi_password` line is ignored when the file is read.
-- The launcher keeps the passphrase in memory for the session only. At start it is seeded from the environment variable `SIM_WIFI_PASSWORD` if that variable is set. Example: `export SIM_WIFI_PASSWORD='...'` then `./start.sh launcher`.
+- The launcher keeps the passphrase in memory for the session only. At start it is seeded from the environment variable `SIM_WIFI_PASSWORD` if that variable is set. Example: `export SIM_WIFI_PASSWORD='...'` then `./start launcher`.
 - The entry field "Wi-Fi password" (Runtime page) is masked. There is no show/hide toggle.
 - Effective command tab, Simulator > Copy command, and the start log show the passphrase as `'***'`. An empty open-network passphrase shows as `''`. Copy command therefore copies the masked form, which does not run with the real passphrase.
 - The command that runs keeps the real passphrase: the launcher passes it to esp-emu as `--wifi-password`. On a shared machine, local users can read it with `ps` while esp-emu runs.
-- For `./start.sh emu run --profile ...` with a non-open auth, start.sh reads the passphrase only from `SIM_WIFI_PASSWORD` and never prints it.
+- For `./start emu run --profile ...` with a non-open auth, start reads the passphrase only from `SIM_WIFI_PASSWORD` and never prints it.
 
 ### Command quoting and extra args
 
@@ -104,7 +104,7 @@ The `test-*` profiles use test values only.
 - **Wi-Fi**: fields "Wi-Fi SSID", "Wi-Fi password", "Wi-Fi auth". The auth values are:
   - `open`: no passphrase. The launcher sends an empty `--wifi-password`.
   - `wpa2-psk`, `wpa3-sae`, `wpa2-wpa3`: need a passphrase of 8 to 63 characters.
-  - `unknown` (GUI list only): sends no `--wifi-auth`. start.sh rejects it in a profile when Wi-Fi is enabled.
+  - `unknown` (GUI list only): sends no `--wifi-auth`. start rejects it in a profile when Wi-Fi is enabled.
 - **Verified**: the firmware joins the open test AP (`testnet`) and gets 192.168.4.2. It posts to the real Java host and gets HTTP 200 (18 Nov 2026, `simulator/tests/wifi_server_check.sh`). Only the open AP was verified end to end.
 - **BLE over HCI**: checkbox "BLE" and field "BLE HCI". Format `tcp:host:port`, sent as `--ble-hci`. The HCI link to a Bumble controller was verified (`simulator/tests/ble_hci_check.sh`). The BLE scan (`blekbd on`) is not confirmed.
 
@@ -159,7 +159,7 @@ There is no shortcut for Save.
 - **Wi-Fi**: only the open AP is verified end to end.
 - **Wi-Fi passphrase**: held in memory and shown in the process list while esp-emu runs (see Wi-Fi passphrase above).
 - **LCD size and pins** are compiled into the host. The runtime override is partial.
-- **Emulated time** runs slower than real time (about 8 % in tests). `start.sh` sets the clock from the PC over UART (`time set`, every 20 s in the test flow).
+- **Emulated time** runs slower than real time (about 8 % in tests). `start` sets the clock from the PC over UART (`time set`, every 20 s in the test flow).
 - **Parts (WASM)**: discovery only. There is no runtime cosim for parts.
-- **Merge wizard**: not built. Use `./start.sh emu merge`.
+- **Merge wizard**: not built. Use `./start emu merge`.
 - **Telemetry and GDB/trace** depend on the host, the emulator and its flags.
